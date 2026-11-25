@@ -829,6 +829,44 @@ describe("bash renderResult", () => {
     expect(output).not.toContain(PI_0_84_3_OUTPUT.bash.fullOutputPath);
   });
 
+  it("shows the full-output save warning once, outside the Bash preview", () => {
+    const renderResult = setupBashTool().renderResult!;
+    const fullOutputError = "ENOSPC: no space left on device";
+    const warning = `Could not save the full output: ${fullOutputError}`;
+    for (const notice of [
+      "Showing lines 2-3 of 3",
+      "Showing last 50KB of line 2 (line is 60KB)",
+    ]) {
+      for (const isError of [false, true]) {
+        for (const collapsedOutputDisplay of ["preview", "summary"] as const) {
+          setTestConfig({ tools: { collapsedOutputDisplay } });
+          for (const expanded of [false, true]) {
+            const status = isError ? "Command exited with code 1" : "";
+            const text = `tail one\ntail two\n\n[${notice}. ${warning}]${status ? `\n\n${status}` : ""}`;
+            const component = renderResult(
+              {
+                content: [{ type: "text", text }],
+                details: { truncation: { truncated: true }, fullOutputError },
+              },
+              { expanded, isPartial: false },
+              mkTheme(),
+              mkToolCtx({ expanded, isError }),
+            );
+            const output = component.render(160).join("\n");
+            expect(output.split(warning)).toHaveLength(2);
+            expect(output).not.toContain(notice);
+            expect(output.includes("tail two")).toBe(
+              expanded || collapsedOutputDisplay === "preview",
+            );
+            if (status) expect(output).toContain(status);
+            if (!expanded && collapsedOutputDisplay === "summary")
+              expect(output).toContain("2 lines");
+          }
+        }
+      }
+    }
+  });
+
   it("uses Pi's native no-output wording and call-driven hints", () => {
     const def = setupBashTool();
     const short = def.renderResult!(

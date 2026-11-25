@@ -52,6 +52,7 @@ export function formatBashResult(
   const metadataParts = buildBashMetadataParts(
     {
       durationSummary: view.durationSummary,
+      fullOutputError: view.fullOutputError,
       totalLines: view.output.totalLines,
       includeLineCount:
         !expanded &&

@@ -3,7 +3,7 @@ import type {
   ToolRenderResultOptions,
 } from "@earendil-works/pi-coding-agent";
 import { formatErrorBody } from "../rendering/results";
-import { extractTextContent } from "../rendering/text";
+import { extractTextContent, sanitizeDisplayText } from "../rendering/text";
 import { selectOutputWindow, type OutputWindow } from "../rendering/output";
 import { getDurationSummary } from "./metadata";
 import { parseBashErrorText, stripBashTruncationNotice } from "./native-output";
@@ -14,6 +14,7 @@ type BaseBashResultView = {
   expanded: boolean;
   collapsedDisplay: "preview" | "summary";
   durationSummary?: string;
+  fullOutputError?: string;
   callExpandable: boolean;
   toolTruncated: boolean;
 };
@@ -50,13 +51,11 @@ export type BashResultPolicy = {
 };
 
 function buildErrorView(
-  rawText: string,
-  state: BashRenderState,
+  error: ReturnType<typeof parseBashErrorText>,
   options: ToolRenderResultOptions,
   policy: BashResultPolicy,
   base: BaseBashResultView,
 ): BashCommandErrorView | BashUnknownErrorView {
-  const error = parseBashErrorText(rawText);
   if (error.status) {
     return {
       ...base,
@@ -96,21 +95,34 @@ export function buildBashResultView(
   options: ToolRenderResultOptions,
   policy: BashResultPolicy,
 ): BashResultView {
-  const details = result.details as BashToolDetails | undefined;
+  const details = result.details as
+    | (BashToolDetails & { fullOutputError?: unknown })
+    | undefined;
+  const saveError = details?.fullOutputError;
+  const fullOutputError =
+    typeof saveError === "string" ? sanitizeDisplayText(saveError) : undefined;
   const rawText = extractTextContent(result);
   const base: BaseBashResultView = {
     expanded: options.expanded,
     collapsedDisplay: policy.collapsedDisplay,
     durationSummary: getDurationSummary(state, options),
+    fullOutputError,
     callExpandable: state.callExpandable === true,
     toolTruncated: state.truncated === true,
   };
 
   if (state.isError) {
-    return buildErrorView(rawText, state, options, policy, base);
+    const error = parseBashErrorText(rawText);
+    if (fullOutputError)
+      error.output = stripBashTruncationNotice(
+        error.output,
+        details,
+        fullOutputError,
+      );
+    return buildErrorView(error, options, policy, base);
   }
 
-  const output = stripBashTruncationNotice(rawText, details);
+  const output = stripBashTruncationNotice(rawText, details, fullOutputError);
   return {
     ...base,
     kind: "success",

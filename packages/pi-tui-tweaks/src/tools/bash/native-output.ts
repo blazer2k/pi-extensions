@@ -1,4 +1,4 @@
-import { normalizeOutput } from "../rendering/text";
+import { normalizeOutput, sanitizeDisplayText } from "../rendering/text";
 import type { BashToolDetails } from "@earendil-works/pi-coding-agent";
 
 const BASH_STATUS_PATTERN =
@@ -27,18 +27,31 @@ export function parseBashErrorText(text: string): {
 export function stripBashTruncationNotice(
   text: string,
   details: BashToolDetails | undefined,
+  fullOutputError?: string,
 ): string {
-  if (!details?.truncation?.truncated && !details?.fullOutputPath) return text;
+  if (
+    !details?.truncation?.truncated &&
+    !details?.fullOutputPath &&
+    !fullOutputError
+  )
+    return text;
 
   const normalized = normalizeOutput(text);
   const footerStart = normalized.lastIndexOf("\n\n[");
   if (footerStart === -1 || !normalized.endsWith("]")) return text;
 
   const footer = normalized.slice(footerStart);
-  if (details.fullOutputPath && !footer.includes(details.fullOutputPath)) {
+  if (fullOutputError) {
+    if (
+      !/^\n\n\[Showing (?:lines|last) /.test(footer) ||
+      !sanitizeDisplayText(footer).endsWith(
+        `. Could not save the full output: ${fullOutputError}]`,
+      )
+    )
+      return text;
+  } else if (!footer.includes(details?.fullOutputPath || "Showing lines")) {
     return text;
   }
-  if (!details.fullOutputPath && !footer.includes("Showing lines")) return text;
 
   return normalized.slice(0, footerStart).trimEnd();
 }

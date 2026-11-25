@@ -20,6 +20,7 @@ export function renderUnknownError(
   const metadataParts = buildBashMetadataParts(
     {
       durationSummary: view.durationSummary,
+      fullOutputError: view.fullOutputError,
       toolTruncated: view.toolTruncated,
     },
     theme,

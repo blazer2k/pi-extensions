@@ -2,6 +2,12 @@
 
 The initial `0.1.0` release was published as `@blazer2k/pi-ui-enhancements`.
 
+## [Unreleased]
+
+**Fixed**
+
+- Bash shows Pi's warning when truncated output could not be saved to a file.
+
 ## [0.2.3] - 2026-11-21
 
 **Changed**

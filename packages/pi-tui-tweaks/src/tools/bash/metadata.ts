@@ -9,6 +9,7 @@ import type { BashRenderState } from "./types";
 
 type MetadataOptions = {
   durationSummary?: string;
+  fullOutputError?: string;
   totalLines?: number;
   includeLineCount?: boolean;
   toolTruncated?: boolean;
@@ -26,6 +27,13 @@ export function buildBashMetadataParts(
   parts.push(
     ...buildResultStatusParts({ truncated: options.toolTruncated }, theme),
   );
+  if (options.fullOutputError)
+    parts.push(
+      theme.fg(
+        "warning",
+        `Could not save the full output: ${options.fullOutputError}`,
+      ),
+    );
   if (options.includeLineCount && (options.totalLines ?? 0) > 0) {
     const totalLines = options.totalLines ?? 0;
     parts.push(
