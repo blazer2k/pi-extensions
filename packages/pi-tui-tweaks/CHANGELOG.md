@@ -4,6 +4,12 @@ The initial `0.1.0` release was published as `@blazer2k/pi-ui-enhancements`.
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-04
+
+**Changed**
+
+- Tested with Pi `1.8.0`. The minimum supported version remains `1.5.0`.
+
 **Fixed**
 
 - Bash shows Pi's warning when truncated output could not be saved to a file.
