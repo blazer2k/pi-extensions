@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe("registerEditor", () => {
-  it("leaves editor, footer, and usage events untouched in native mode", () => {
+  it("leaves editor and footer untouched in native mode", () => {
     setTestConfig({
       editor: {
         style: "native",
@@ -35,17 +35,13 @@ describe("registerEditor", () => {
 
   it.each(["compact", "rounded"] as const)(
     "owns and restores the %s editor and footer lifecycle",
-    async (editorStyle) => {
+    (editorStyle) => {
       setTestConfig({
         editor: {
           style: editorStyle,
         },
       });
-      const handlers: Record<string, () => Promise<void>> = {};
       const pi = {
-        on: (event: string, handler: () => Promise<void>) => {
-          handlers[event] = handler;
-        },
         getThinkingLevel: () => "off",
       } as unknown as ExtensionAPI;
       const previousEditor = () => ({ render: () => [] });
@@ -53,12 +49,20 @@ describe("registerEditor", () => {
       let footerFactory: Function | undefined;
       let footerCleared = false;
       let footerClearCount = 0;
-      let renderRequests = 0;
+      const entries: unknown[] = [];
+      let leafId: string | null = null;
+      let usageScans = 0;
       const ctx = {
         cwd: "/repo",
         model: undefined,
         getContextUsage: () => undefined,
-        sessionManager: { getEntries: () => [] },
+        sessionManager: {
+          getEntries: () => {
+            usageScans++;
+            return entries;
+          },
+          getLeafId: () => leafId,
+        },
         ui: {
           theme: {
             fg: (_color: string, text: string) => text,
@@ -82,9 +86,7 @@ describe("registerEditor", () => {
 
       const tui = {
         terminal: { rows: 24 },
-        requestRender: () => {
-          renderRequests++;
-        },
+        requestRender: () => {},
       };
       const footer = footerFactory!(tui, footerTheme, {
         getGitBranch: () => "main",
@@ -99,9 +101,29 @@ describe("registerEditor", () => {
         { matches: () => false },
       );
       expect(editor.render(40).join("\n")).toContain("/repo (main)");
+      expect(editor.render(80).join("\n")).not.toContain("$");
 
-      await handlers.agent_end!();
-      expect(renderRequests).toBeGreaterThan(0);
+      // Usage recorded between turns (pi.appendUsage(), cache warming) shows
+      // on the next render without waiting for an agent event.
+      const scansBefore = usageScans;
+      editor.render(80);
+      expect(usageScans).toBe(scansBefore);
+      entries.push({
+        type: "usage",
+        id: "usage-1",
+        usage: {
+          input: 1200,
+          output: 300,
+          cacheRead: 0,
+          cacheWrite: 0,
+          cost: { total: 0.5 },
+        },
+      });
+      leafId = "usage-1";
+      const rendered = editor.render(80).join("\n");
+      expect(rendered).toContain("$0.50");
+      expect(rendered).toContain("↑1.2k");
+      expect(usageScans).toBe(scansBefore + 1);
 
       handle.dispose();
       handle.dispose();

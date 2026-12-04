@@ -7,6 +7,7 @@ The initial `0.1.0` release was published as `@blazer2k/pi-ui-enhancements`.
 **Fixed**
 
 - Bash shows Pi's warning when truncated output could not be saved to a file.
+- The editor's token and cost totals update as soon as usage is recorded between turns, such as Pi's cache warming or another extension calling `pi.appendUsage()`, instead of at the end of the next turn.
 
 ## [0.2.3] - 2026-11-21
 

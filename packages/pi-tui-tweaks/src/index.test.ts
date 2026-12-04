@@ -113,6 +113,7 @@ function mkCtx(overrides?: Partial<ExtensionContext>) {
     sessionManager: {
       getEntries: () => [],
       getBranch: () => [],
+      getLeafId: () => null,
     },
     getContextUsage: () => undefined,
     model: undefined,
@@ -313,9 +314,9 @@ describe("extension lifecycle", () => {
 
     // Rounded editor calls setEditorComponent directly
     expect(editorSet).toBe(true);
-    // Working indicator registers agent_start/agent_end handlers
+    // Working indicator registers agent_start/agent_settled handlers
     expect((pi as any)._handlers.agent_start).toBeDefined();
-    expect((pi as any)._handlers.agent_end).toBeDefined();
+    expect((pi as any)._handlers.agent_settled).toBeDefined();
   });
 
   for (const mode of ["rpc", "json", "print"] as const) {

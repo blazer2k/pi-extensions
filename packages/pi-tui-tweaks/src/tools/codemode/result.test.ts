@@ -405,7 +405,10 @@ describe("Codemode output", () => {
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/d1sAAAAASUVORK5CYII=";
     const context = {
       tools: [],
-      sessionManager: { getBranch: () => [] },
+      sessionManager: {
+        getBranch: () => [],
+        getSessionId: () => "test-session",
+      },
     } as unknown as ExtensionToolContext;
     const input = await definition.execute(
       "image",
@@ -651,7 +654,10 @@ describe("Codemode output", () => {
     let id = 0;
     const context = {
       tools: [createReadTool(directory)],
-      sessionManager: { getBranch: () => [] },
+      sessionManager: {
+        getBranch: () => [],
+        getSessionId: () => "test-session",
+      },
       executeTool: async (_name: string, args: { path: string }) => ({
         toolCall: { id: `nested/${++id}` },
         isError: args.path === "fail",
@@ -699,7 +705,10 @@ describe("Codemode output", () => {
     const definition = setup();
     const context = {
       tools: [],
-      sessionManager: { getBranch: () => [] },
+      sessionManager: {
+        getBranch: () => [],
+        getSessionId: () => "test-session",
+      },
     } as unknown as ExtensionToolContext;
     const input = await definition.execute(
       "spill",
@@ -736,7 +745,10 @@ describe("Codemode output", () => {
     const definition = setup();
     const context = {
       tools: [],
-      sessionManager: { getBranch: () => [] },
+      sessionManager: {
+        getBranch: () => [],
+        getSessionId: () => "test-session",
+      },
     } as unknown as ExtensionToolContext;
     for (const code of [
       'text("one"); text("two"); text("three"); text("four");',

@@ -6,26 +6,7 @@ import type { Handle } from "../shared/handle";
 import { getConfig } from "../config/store";
 import { EnhancedEditor } from "./component";
 import { formatStatusLine, type EditorStatusIndicator } from "./frame";
-import { getTotalUsage } from "./usage";
-
-type EditorRuntime = {
-  invalidateUsage: (() => void) | null;
-};
-
-const runtimes = new WeakMap<ExtensionAPI, EditorRuntime>();
-
-function getRuntime(pi: ExtensionAPI): EditorRuntime {
-  const existing = runtimes.get(pi);
-  if (existing) return existing;
-
-  const runtime: EditorRuntime = { invalidateUsage: null };
-  const invalidateUsage = async () => runtime.invalidateUsage?.();
-  pi.on("agent_end", invalidateUsage);
-  pi.on("session_compact", invalidateUsage);
-  pi.on("session_tree", invalidateUsage);
-  runtimes.set(pi, runtime);
-  return runtime;
-}
+import { getTotalUsage, type SessionUsage } from "./usage";
 
 export function registerEditor(
   pi: ExtensionAPI,
@@ -35,24 +16,27 @@ export function registerEditor(
   const style = getConfig().editor.style;
   if (style === "native") return { dispose() {} };
 
-  const runtime = getRuntime(pi);
   let getGitBranch: () => string | null = () => null;
-  let requestRender: (() => void) | null = null;
   let footerOwned = false;
   let disposed = false;
+  // Every appended entry becomes the new leaf, so the leaf ID changes whenever
+  // the totals can change, including usage recorded between turns (cache
+  // warming, or other extensions calling pi.appendUsage()).
+  let usageLeafId = ctx.sessionManager.getLeafId();
   let cachedUsage = getTotalUsage(ctx);
-
-  const invalidateUsage = () => {
-    cachedUsage = getTotalUsage(ctx);
-    requestRender?.();
+  const getCurrentUsage = (): SessionUsage => {
+    const leafId = ctx.sessionManager.getLeafId();
+    if (leafId !== usageLeafId) {
+      usageLeafId = leafId;
+      cachedUsage = getTotalUsage(ctx);
+    }
+    return cachedUsage;
   };
-  runtime.invalidateUsage = invalidateUsage;
 
   // The editor already displays model, context, cost, cwd, and branch data;
   // keep only extension-owned statuses in the footer.
   ctx.ui.setFooter((tui, theme, footerData) => {
     footerOwned = true;
-    requestRender = () => tui.requestRender();
     getGitBranch = () => footerData.getGitBranch();
     const statuses = footerData.getExtensionStatuses();
     const disposeBranchChange = footerData.onBranchChange?.(() =>
@@ -72,20 +56,18 @@ export function registerEditor(
   const previousEditorFactory = ctx.ui.getEditorComponent();
   const editorFactory: NonNullable<
     ReturnType<ExtensionContext["ui"]["getEditorComponent"]>
-  > = (tui, theme, keybindings) => {
-    requestRender = () => tui.requestRender();
-    return new EnhancedEditor(
+  > = (tui, theme, keybindings) =>
+    new EnhancedEditor(
       tui,
       theme,
       keybindings,
       ctx,
       pi,
       () => getGitBranch(),
-      () => cachedUsage,
+      getCurrentUsage,
       style,
       onStatusIndicator,
     );
-  };
 
   ctx.ui.setEditorComponent(editorFactory);
 
@@ -93,10 +75,6 @@ export function registerEditor(
     dispose() {
       if (disposed) return;
       disposed = true;
-      if (runtime.invalidateUsage === invalidateUsage) {
-        runtime.invalidateUsage = null;
-      }
-      requestRender = null;
       if (ctx.ui.getEditorComponent() === editorFactory) {
         ctx.ui.setEditorComponent(previousEditorFactory);
       }
