@@ -7,15 +7,18 @@ import {
   initTheme,
   highlightCode,
   createReadTool,
-  createCodemodeExtension,
   type CodemodeToolDetails,
-  type ExtensionAPI,
   type ExtensionToolContext,
   type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import type { AgentToolResult } from "@earendil-works/pi-agent-core";
 import { loadConfig } from "../../config/store";
-import { mkTheme, mkToolCtx, setTestConfig } from "../../testing/helpers";
+import {
+  mkTheme,
+  mkToolCtx,
+  setTestConfig,
+  nativeCodemodeDefinition,
+} from "../../testing/helpers";
 import { createCodemodeRenderers } from "../codemode";
 import { clearBlinkTimers } from "../rendering/state";
 import { stripAnsi } from "../rendering/text";
@@ -44,15 +47,7 @@ function setup(
   reportIssue: (issue: unknown) => void = () => {},
   isToolCallActive = () => true,
 ) {
-  let definition!: ToolDefinition;
-  createCodemodeExtension()({
-    registerTool(tool: ToolDefinition) {
-      definition = tool;
-    },
-    getSettings: () => ({}),
-    getAllTools: () => [],
-    appendEntry() {},
-  } as unknown as ExtensionAPI);
+  const definition = nativeCodemodeDefinition();
   return {
     ...createCodemodeRenderers(
       { ...definition, ...renderers },

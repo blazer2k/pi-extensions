@@ -1,7 +1,9 @@
 import { writeFileSync } from "node:fs";
 import {
+  createCodemodeExtension,
   keyHint,
   keyText,
+  type ExtensionAPI,
   type Theme,
   type ToolDefinition,
   type ToolInfo,
@@ -131,4 +133,24 @@ export function mkToolCtx(overrides: Record<string, unknown> = {}) {
     keyHint,
     ...overrides,
   };
+}
+
+/**
+ * Pi's codemode tool definition, created by its real extension with only the
+ * parts of the extension API it uses while loading.
+ */
+export function nativeCodemodeDefinition(): ToolDefinition {
+  let definition!: ToolDefinition;
+  createCodemodeExtension()({
+    registerTool(tool: ToolDefinition) {
+      definition = tool;
+    },
+    on() {},
+    getSettings: () => ({}),
+    getAllTools: () => [],
+    getActiveTools: () => [],
+    getPendingNamespaces: () => [],
+    appendEntry() {},
+  } as unknown as ExtensionAPI);
+  return definition;
 }

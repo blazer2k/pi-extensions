@@ -3,11 +3,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
-  createCodemodeExtension,
   ExtensionRunner,
   getPackageDir,
   initTheme,
-  type ExtensionAPI,
   type ToolDefinition,
   type ToolRenderers,
 } from "@earendil-works/pi-coding-agent";
@@ -20,6 +18,7 @@ import {
   setupTool,
   setupCustomTool,
   setTestConfig,
+  nativeCodemodeDefinition,
 } from "../../testing/helpers";
 import { patchBashTool } from "../bash";
 import { createCodemodeRenderers } from "../codemode";
@@ -84,18 +83,6 @@ const coreCases: Array<{
   },
 ];
 
-function nativeCodemode(): ToolDefinition {
-  let definition!: ToolDefinition;
-  createCodemodeExtension()({
-    registerTool(tool: ToolDefinition) {
-      definition = tool;
-    },
-    getSettings: () => ({}),
-    getAllTools: () => [],
-    appendEntry() {},
-  } as unknown as ExtensionAPI);
-  return definition;
-}
 const adapterOptions = { isToolCallActive: () => false, reportIssue: () => {} };
 function text(
   component: { render(width: number): readonly string[] },
@@ -214,7 +201,10 @@ describe("tool-call capitalization", () => {
   });
 
   it("capitalizes only owned Codemode metadata in partial and final views", () => {
-    const wrapped = createCodemodeRenderers(nativeCodemode(), adapterOptions);
+    const wrapped = createCodemodeRenderers(
+      nativeCodemodeDefinition(),
+      adapterOptions,
+    );
     const payload = "took truncated script failed model calls stay lowercase";
     const input = {
       content: [
@@ -393,7 +383,7 @@ describe("tool-call capitalization", () => {
   });
 
   it("refreshes Codemode without restarting its blink or changing native details", () => {
-    const native = nativeCodemode();
+    const native = nativeCodemodeDefinition();
     const wrapped = createCodemodeRenderers(native, adapterOptions);
     const state: BaseRenderState = {};
     const context = mkToolCtx({
@@ -458,7 +448,7 @@ describe("tool-call capitalization", () => {
   });
 
   it("uses the same rule for third-party native headers and both fallback paths", () => {
-    const native = nativeCodemode();
+    const native = nativeCodemodeDefinition();
     const renderers: Array<ToolDefinition["renderCall"]> = [
       undefined,
       () =>
@@ -530,7 +520,7 @@ describe("tool-call capitalization", () => {
 
   it("leaves self-rendering third-party labels and metadata untouched with either setting", () => {
     const native = {
-      ...nativeCodemode(),
+      ...nativeCodemodeDefinition(),
       name: "searchAPI",
       label: "searchAPI",
       renderShell: "self" as const,
@@ -568,7 +558,7 @@ describe("tool-call capitalization", () => {
   });
 
   it("fits resized core, Codemode and third-party headers with both settings", () => {
-    const native = nativeCodemode();
+    const native = nativeCodemodeDefinition();
     const cases: Array<{
       definition: ToolRenderers;
       args: Record<string, unknown>;

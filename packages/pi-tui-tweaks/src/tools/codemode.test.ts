@@ -9,12 +9,15 @@ import {
   ModelRuntime,
   SessionManager,
   SettingsManager,
-  type ExtensionAPI,
-  type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import extension from "../../index";
 import { loadConfig } from "../config/store";
-import { mkTheme, mkToolCtx, writeTestConfig } from "../testing/helpers";
+import {
+  mkTheme,
+  mkToolCtx,
+  writeTestConfig,
+  nativeCodemodeDefinition,
+} from "../testing/helpers";
 import { createCodemodeRenderers } from "./codemode";
 import { shouldWrapRenderers } from "./custom-tools/definition-adapter";
 
@@ -32,22 +35,9 @@ afterEach(() => {
   loadConfig();
 });
 
-function nativeDefinition() {
-  let native!: ToolDefinition;
-  createCodemodeExtension()({
-    registerTool(tool: ToolDefinition) {
-      native = tool;
-    },
-    getSettings: () => ({}),
-    getAllTools: () => [],
-    appendEntry() {},
-  } as unknown as ExtensionAPI);
-  return native;
-}
-
 describe("Codemode wrapper integration", () => {
   it("returns only renderer overrides without modifying the native definition", () => {
-    const native = nativeDefinition();
+    const native = nativeCodemodeDefinition();
     const original = { ...native };
     const wrapped = createCodemodeRenderers(native, {
       isToolCallActive: () => false,

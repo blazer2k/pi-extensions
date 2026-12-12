@@ -3,17 +3,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadConfig } from "../../config/store";
-import {
-  createCodemodeExtension,
-  type ExtensionAPI,
-  type ToolDefinition,
-} from "@earendil-works/pi-coding-agent";
+
 import type { Handle } from "../../shared/handle";
 import {
   mkTheme,
   mkToolCtx,
   setupCustomTool,
   setTestConfig,
+  nativeCodemodeDefinition,
 } from "../../testing/helpers";
 import { clearBlinkTimers, registerToolTimer } from "../rendering/state";
 import type { CodemodeRenderState } from "./types";
@@ -61,15 +58,7 @@ afterEach(() => {
   loadConfig();
 });
 function setup(executionStarted = true, expanded = false) {
-  let definition!: ToolDefinition;
-  createCodemodeExtension()({
-    registerTool(tool: ToolDefinition) {
-      definition = tool;
-    },
-    getSettings: () => ({}),
-    getAllTools: () => [],
-    appendEntry() {},
-  } as unknown as ExtensionAPI);
+  const definition = nativeCodemodeDefinition();
   let active = executionStarted;
   const handle = setupCustomTool(definition, () => active, undefined, {
     source: "builtin",
