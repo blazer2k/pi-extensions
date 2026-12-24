@@ -44,6 +44,23 @@ describe("tree-aware text wrapping", () => {
     expect(text.render(40).join("\n")).toContain("界界界");
   });
 
+  it("returns the same lines array until its text, width or theme changes", () => {
+    const text = getResultText({}, optsExpanded, undefined);
+    text.setText("╰─ first");
+    const first = text.render(40);
+    expect(text.render(40)).toBe(first);
+
+    text.setText("╰─ second");
+    const second = text.render(40);
+    expect(second.join("\n")).toContain("second");
+    expect(text.render(40)).toBe(second);
+
+    expect(text.render(60)).not.toBe(second);
+    const resized = text.render(60);
+    text.invalidate();
+    expect(text.render(60)).not.toBe(resized);
+  });
+
   it("evaluates width-aware text on resize and invalidation", () => {
     const widths: number[] = [];
     const text = getResultText({}, optsExpanded, undefined);

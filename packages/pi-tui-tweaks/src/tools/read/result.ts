@@ -35,7 +35,9 @@ function stripReadContinuationNotice(text: string): string {
 }
 
 function getImageReadMarker(text: string): { reason?: string } | undefined {
-  const match = text.match(/^Read image file \[[^\]]+\](?:\n([\s\S]*))?$/);
+  const match = text.match(
+    /^Read image file (?:.+ )?\[image\/[^\]\n]+\](?:\n([\s\S]*))?$/,
+  );
   if (!match) return undefined;
 
   const reasonLine = match[1]
@@ -80,7 +82,7 @@ export function formatReadResult(
   let imageWarning = "";
 
   if (hasImage) {
-    const match = textContent.match(/original\s+(\d+)x(\d+)/i);
+    const match = textContent.match(/\[Image: original (\d+)x(\d+)/);
     metadataParts.push(
       theme.fg("muted", match ? `Image (${match[1]}x${match[2]})` : "Image"),
     );

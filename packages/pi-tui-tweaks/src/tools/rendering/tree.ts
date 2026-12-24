@@ -198,6 +198,8 @@ class TreeText extends Text {
   private sourceComponent?: Component;
   private renderedSource?: TreeTextSource;
   private renderedWidth?: number;
+  private nativeLines?: readonly string[];
+  private fittedLines: string[] = [];
 
   constructor(
     private readonly callContinuationPrefix?: string,
@@ -244,13 +246,18 @@ class TreeText extends Text {
       this.renderedSource = this.sourceText;
       this.renderedWidth = width;
     }
-    return super
-      .render(width)
-      .map((line) =>
+    // Text returns the same array while nothing changed. Do the same, so Pi can
+    // skip unchanged rows by identity instead of comparing every line.
+    const nativeLines = super.render(width);
+    if (this.nativeLines !== nativeLines) {
+      this.nativeLines = nativeLines;
+      this.fittedLines = nativeLines.map((line) =>
         visibleWidth(line) > width
           ? safeTruncateToWidth(line, width, "")
           : line,
       );
+    }
+    return this.fittedLines;
   }
 }
 

@@ -4,6 +4,15 @@ The initial `0.1.0` release was published as `@blazer2k/pi-ui-enhancements`.
 
 ## [Unreleased]
 
+**Changed**
+
+- Unchanged tool rows reuse their rendered lines, so long sessions redraw faster on Pi `1.11.0`.
+
+**Fixed**
+
+- Read shows "Image unavailable" and Pi's reason again on Pi `1.11.0` when an image cannot be processed, instead of a line count.
+- Read no longer takes image dimensions from the file name.
+
 ## [0.2.4] - 2026-12-04
 
 **Changed**

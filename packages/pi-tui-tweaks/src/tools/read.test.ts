@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { getPackageDir, type Theme } from "@earendil-works/pi-coding-agent";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  createReadTool,
+  getPackageDir,
+  type Theme,
+} from "@earendil-works/pi-coding-agent";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stripAnsi } from "./rendering/text";
 import { patchReadTool } from "./read";
@@ -256,7 +262,10 @@ describe("read renderResult", () => {
       {
         content: [
           { type: "image", data: "image-data", mimeType: "image/png" },
-          { type: "text", text: "original 640x480" },
+          {
+            type: "text",
+            text: "Read image file shots/a.png [image/png]\n[Image: original 640x480, displayed at 320x240. Multiply coordinates by 2.00 to map to original image.]",
+          },
         ],
         details: undefined,
       },
@@ -267,6 +276,44 @@ describe("read renderResult", () => {
 
     const output = component.render(120).join("\n");
     expect(output).toContain("Image (640x480)");
+  });
+
+  // Runs Pi's own read tool, so a change to its image message fails here.
+  it("recognizes the image messages Pi's read tool writes", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "pi-tui-tweaks-read-"));
+    try {
+      const png = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+        "base64",
+      );
+      const broken = Buffer.from(png);
+      broken.fill(0xff, 41, broken.length - 12);
+      writeFileSync(join(directory, "broken [1].png"), broken);
+      writeFileSync(join(directory, "Original 1920x1080.png"), png);
+
+      const read = createReadTool(directory);
+      const renderResult = setupReadTool().renderResult!;
+      const render = async (path: string) =>
+        renderResult(
+          await read.execute("read-image", { path }),
+          { expanded: false, isPartial: false },
+          mkTheme(),
+          mkToolCtx(),
+        )
+          .render(120)
+          .join("\n");
+
+      const unavailable = await render("broken [1].png");
+      expect(unavailable).toContain("│  Image omitted:");
+      expect(unavailable).toContain("╰─ Image unavailable");
+
+      // Dimensions come from Pi's resize note, never from the file name.
+      const image = await render("Original 1920x1080.png");
+      expect(image).toContain("╰─ Image");
+      expect(image).not.toContain("1920x1080");
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("shows the model's image warning collapsed and expanded", () => {
