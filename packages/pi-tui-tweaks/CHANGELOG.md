@@ -4,8 +4,11 @@ The initial `0.1.0` release was published as `@blazer2k/pi-ui-enhancements`.
 
 ## [Unreleased]
 
+## [0.2.5] - 2026-12-24
+
 **Changed**
 
+- Tested with Pi `1.11.0`. The minimum supported version remains `1.5.0`.
 - Unchanged tool rows reuse their rendered lines, so long sessions redraw faster on Pi `1.11.0`.
 
 **Fixed**
