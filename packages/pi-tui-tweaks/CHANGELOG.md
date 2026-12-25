@@ -4,6 +4,11 @@ The initial `0.1.0` release was published as `@blazer2k/pi-ui-enhancements`.
 
 ## [Unreleased]
 
+**Fixed**
+
+- Custom tools whose call display fails while arguments are still streaming, such as `get_search_content` from `pi-web-access`, no longer report an error. Like Pi, the row shows a fallback until the arguments arrive.
+- Other tool display failures appear as a one-line warning in the transcript, instead of a stack trace drawn over the interface.
+
 ## [0.2.5] - 2026-12-24
 
 **Changed**

@@ -4,7 +4,10 @@ import { getConfig, loadConfig } from "./src/config/store";
 import { registerEditor } from "./src/editor/registration";
 import { registerHeader } from "./src/header/header";
 import type { Handle } from "./src/shared/handle";
-import { createToolRendering } from "./src/tools/tool-registration";
+import {
+  createToolRendering,
+  createUiReporter,
+} from "./src/tools/tool-registration";
 import { clearBlinkTimers } from "./src/tools/rendering/state";
 import { registerTuiCapture } from "./src/tools/rendering/tui-runtime";
 import { registerWorkingIndicator } from "./src/working-indicator/indicator";
@@ -53,6 +56,9 @@ export default function (pi: ExtensionAPI) {
       toolRendering.clearCustomTimers();
 
     if (ctx.mode === "tui") {
+      toolRendering.setReporter(
+        createUiReporter((message, type) => ctx.ui.notify(message, type)),
+      );
       if (tools.enabled) uiHandles.push(registerTuiCapture(ctx));
       uiHandles.push(registerHeader(pi, ctx));
       if (getConfig().editor.style !== "native") {

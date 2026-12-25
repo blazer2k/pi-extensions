@@ -87,6 +87,9 @@ function createCallRenderer(
     };
     const reportError = (error: unknown): void => {
       state.callComponent = undefined;
+      // Renderers may fail on arguments that are still streaming, or were cut
+      // off by an abort. Pi falls back silently there, so it is not an issue.
+      if (!toolContext.argsComplete && !toolContext.executionStarted) return;
       options.reportIssue({
         stage: "renderCall",
         toolName,

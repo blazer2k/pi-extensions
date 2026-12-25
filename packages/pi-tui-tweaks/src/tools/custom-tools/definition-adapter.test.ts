@@ -63,6 +63,51 @@ const result = {
 const resultOptions = { expanded: false, isPartial: false };
 
 describe("custom renderer adapters", () => {
+  it("falls back silently until a call's arguments are complete", () => {
+    const definition = tool("get_search_content");
+    // pi-web-access reads responseId before it has streamed in.
+    definition.renderCall = (args) =>
+      new Text(
+        `get_content ${(args as { responseId: string }).responseId.slice(0, 8)}`,
+        0,
+        0,
+      );
+    const issues: unknown[] = [];
+    const { renderers } = setupCustomTool(definition, undefined, (issue) => {
+      issues.push(issue);
+    });
+    const state = {};
+    const render = (args: object, context: Record<string, unknown>) =>
+      plain(
+        renderers.renderCall!(
+          args,
+          mkTheme(),
+          mkToolCtx({ state, ...context }),
+        ),
+      );
+    const streaming = { argsComplete: false, executionStarted: false };
+
+    expect(render({}, { ...streaming, isPartial: true })).toContain(
+      "get_search_content",
+    );
+    // An aborted message settles the row with its arguments cut off.
+    render({}, { ...streaming, isPartial: false, isError: true });
+    expect(issues).toEqual([]);
+
+    expect(
+      render({ responseId: "my2ebkt62yose1" }, { isPartial: true }),
+    ).toContain("get_content my2ebkt6");
+    expect(issues).toEqual([]);
+
+    render({}, { argsComplete: true, executionStarted: false });
+    expect(issues).toEqual([
+      expect.objectContaining({
+        stage: "renderCall",
+        toolName: "get_search_content",
+      }),
+    ]);
+  });
+
   for (const failure of ["missing", "factory", "layout"] as const) {
     it(`uses the tool identifier rather than a custom label for ${failure} call rendering`, () => {
       const definition = tool("web_search");

@@ -17,14 +17,36 @@ import type {
   CustomToolRenderingReporter,
 } from "./custom-tools/types";
 import { updateBlinkTimer } from "./rendering/state";
+import { sanitizeDisplayText } from "./rendering/text";
 import type { BaseRenderState } from "./rendering/types";
 
-function defaultReporter(issue: CustomToolRenderingIssue): void {
+function formatIssue(issue: CustomToolRenderingIssue): string {
   const tool = issue.toolName ? ` for ${issue.toolName}` : "";
-  console.warn(
-    `[pi-tui-tweaks] Tool rendering ${issue.stage} failed${tool}; continuing without that enhancement.`,
-    issue.error,
-  );
+  return `[pi-tui-tweaks] Tool rendering ${issue.stage} failed${tool}; continuing without that enhancement.`;
+}
+
+function defaultReporter(issue: CustomToolRenderingIssue): void {
+  console.warn(formatIssue(issue), issue.error);
+}
+
+/** Reports in Pi's transcript: console output would be drawn over the live TUI. */
+export function createUiReporter(
+  notify: (message: string, type: "warning") => void,
+): CustomToolRenderingReporter {
+  return (issue) => {
+    const { error } = issue;
+    const reason = sanitizeDisplayText(
+      error instanceof Error ? error.message : String(error),
+    );
+    // Issues surface while Pi renders; add to its transcript only afterwards.
+    queueMicrotask(() => {
+      try {
+        notify(`${formatIssue(issue)} ${reason}`, "warning");
+      } catch {
+        /* The session may have ended. */
+      }
+    });
+  };
 }
 
 export function createToolRendering(
@@ -38,12 +60,13 @@ export function createToolRendering(
   const core = patchTools();
   const customStates = new Set<BaseRenderState>();
   const reported = new Set<string>();
+  let sessionReporter: CustomToolRenderingReporter | undefined;
   const reportIssue = (issue: CustomToolRenderingIssue): void => {
     const key = `${issue.toolName ?? ""}:${issue.stage}`;
     if (reported.has(key)) return;
     reported.add(key);
     try {
-      (options.reportIssue ?? defaultReporter)(issue);
+      (sessionReporter ?? options.reportIssue ?? defaultReporter)(issue);
     } catch {
       /* Diagnostics must not interrupt rendering. */
     }
@@ -109,6 +132,9 @@ export function createToolRendering(
   return {
     resolve,
     clearCustomTimers,
+    setReporter(reporter: CustomToolRenderingReporter | undefined) {
+      sessionReporter = reporter;
+    },
     reset() {
       clearCustomTimers();
       reported.clear();

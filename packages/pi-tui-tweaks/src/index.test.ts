@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import type {
   ExtensionAPI,
   ExtensionContext,
@@ -188,6 +188,48 @@ describe("extension lifecycle", () => {
       loadConfig();
     }
   });
+  it("reports renderer failures through Pi instead of the live terminal", async () => {
+    const pi = mkPi();
+    pi.getAllTools = () =>
+      [
+        { name: "broken", sourceInfo: { source: "inline", path: "broken" } },
+      ] as unknown as ReturnType<ExtensionAPI["getAllTools"]>;
+    let resolver!: ToolRendererResolver;
+    pi.registerToolRenderer = (next) => {
+      resolver = next;
+    };
+    const notifications: unknown[][] = [];
+    const ctx = mkCtx();
+    ctx.ui.notify = (...args) => {
+      notifications.push(args);
+    };
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      ext(pi);
+      await pi._handlers.session_start![0]!({}, ctx);
+      const renderers = resolver("broken", () => ({
+        renderCall() {
+          throw new Error("first line\nsecond line");
+        },
+      }))!;
+      for (let i = 0; i < 2; i++)
+        renderers.renderCall!({}, mkTheme(), mkToolCtx());
+      // Not while Pi is still rendering.
+      expect(notifications).toEqual([]);
+      await Promise.resolve();
+      expect(notifications).toEqual([
+        [
+          "[pi-tui-tweaks] Tool rendering renderCall failed for broken; continuing without that enhancement. first line second line",
+          "warning",
+        ],
+      ]);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      await pi._handlers.session_shutdown![0]!({});
+    }
+  });
+
   it("session_start does not override active tools", () => {
     const pi = mkPi();
     (pi as any)._setActiveTools(["custom"]);
