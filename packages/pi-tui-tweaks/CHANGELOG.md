@@ -4,6 +4,8 @@ The initial `0.1.0` release was published as `@blazer2k/pi-ui-enhancements`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
 **Added**
 
 - The compact and rounded editors show the model's provider, such as `(forge) model`, when more than one provider is available. Set `editor.showProvider` to `false` to hide it.
@@ -20,6 +22,7 @@ The initial `0.1.0` release was published as `@blazer2k/pi-ui-enhancements`.
 - New configs use `workingIndicator.style: "cycle"` instead of `"shimmer"`. A saved style stays as it is.
 - `workingIndicator.style` now sets only the animation. Existing configs with `"native"` get `position: "border"`, so Pi's spinner stays where it was.
 - `workingIndicator.shimmerColor` is now `workingIndicator.color` and applies to every label animation except `"rainbow"`. Saved values carry over, except `"success"`, which is no longer available and becomes `"accent"`.
+- Tested with Pi `1.12.0`. The minimum supported version remains `1.5.0`.
 
 ## [0.2.6] - 2026-12-25
 
