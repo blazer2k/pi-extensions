@@ -8,7 +8,7 @@ This extension adds:
 
 - A compact or enlarged Pi logo with the version below it. You can also use Pi's own header or hide the header content.
 - Native, compact, or rounded editor styles. Directory, branch, model, and usage information appears in the borders of both custom styles.
-- A choice of Pi's embedded Working and compaction indicators or separate shimmer labels in compact and rounded styles.
+- Working and compaction indicators for the compact and rounded styles, above the editor or in its top border. Use Pi's own spinner or an animated label.
 - Customizable compact tool output with status indicators and tree-style lines. This also works with eligible third-party tools.
 
 ![Compact tool output, a rounded editor, and the shimmer Working indicator](https://raw.githubusercontent.com/blazer2k/pi-extensions/main/packages/pi-tui-tweaks/media/crm-task.gif)
@@ -59,23 +59,35 @@ Compact and large headers follow Pi's [`quietStartup`](https://pi.dev/docs/lates
 
 ## Working indicator
 
-| Setting                              | Type                              | Default     | Description                                                                 |
-| ------------------------------------ | --------------------------------- | ----------- | --------------------------------------------------------------------------- |
-| `workingIndicator.position`          | `"above" \| "border"`             | `"above"`   | Show the indicator above the editor or at the left of its top border.       |
-| `workingIndicator.style`             | `"native" \| "shimmer"`           | `"shimmer"` | Use Pi's animated spinner or a shimmer label.                               |
-| `workingIndicator.shimmerColor`      | `"text" \| "accent" \| "success"` | `"accent"`  | Theme color used for the shimmer highlight.                                 |
-| `workingIndicator.showInterruptHint` | boolean                           | `true`      | Show the configured interrupt or cancel key beside shimmer labels.          |
-| `workingIndicator.showDuration`      | boolean                           | `true`      | Show elapsed Working and compaction time, and total Working time afterward. |
+| Setting                              | Type                                                                            | Default    | Description                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------- |
+| `workingIndicator.position`          | `"above" \| "border"`                                                           | `"above"`  | Show the indicator above the editor or at the left of its top border.       |
+| `workingIndicator.style`             | `"native" \| "shimmer" \| "rainbow" \| "pulse" \| "ink" \| "decode" \| "cycle"` | `"cycle"`  | Choose the animation.                                                       |
+| `workingIndicator.color`             | `"accent" \| "text" \| "thinking"`                                              | `"accent"` | Highlight color; `thinking` follows the thinking level.                     |
+| `workingIndicator.showInterruptHint` | boolean                                                                         | `true`     | Show the configured interrupt or cancel key beside the label.               |
+| `workingIndicator.showDuration`      | boolean                                                                         | `true`     | Show elapsed Working and compaction time, and total Working time afterward. |
 
 These settings apply only to compact and rounded editors. With `editor.style: "native"`, Pi manages the status indicators and all `workingIndicator` settings are ignored.
 
-The color, interrupt hint, and duration settings apply only to `"shimmer"`. It shows `Working`, `Compacting`, or `Auto-compacting`. The shimmer animation requires truecolor; otherwise the label is static, dim text.
+| Style       | Animation                                             |
+| ----------- | ----------------------------------------------------- |
+| `"native"`  | Pi's own spinner and message.                         |
+| `"shimmer"` | A light sweeps across the label.                      |
+| `"decode"`  | Scrambled letters settle into the label.              |
+| `"pulse"`   | The whole label breathes.                             |
+| `"ink"`     | Color fills the label, then drains.                   |
+| `"rainbow"` | Every hue rolls through the letters; ignores `color`. |
+| `"cycle"`   | Plays the five label animations in turn.              |
 
-Any style works in either position, in both the compact and rounded editors. In a narrow border, the working directory is shortened first; a shimmer label then drops its key hint and its time.
+`"cycle"` plays the animations in this order, 12 seconds each, then starts over: shimmer, decode, pulse, ink, rainbow. Every task begins with shimmer.
+
+Every style except `"native"` animates the label itself: `Working`, `Compacting`, or `Auto-compacting`. The color, interrupt hint, and duration settings apply only to these styles. Without truecolor, the label is static, dim text. With `color: "thinking"`, the off and minimal levels use the accent color because their own grays would hide the animation.
+
+Any style works in either position. In a narrow border, the working directory is shortened first. An animated label then drops its key hint, its time, and finally any context-overflow notice.
 
 Working and compaction have separate elapsed-time clocks. The Working total includes automatic compaction; the compaction clock shows only that operation. Both exclude time spent waiting for UI prompts. `Worked for...` shows the total; compaction has no separate completion notification.
 
-Pi handles compaction and cancellation. Context-overflow notices remain visible. Reloading during compaction may keep its native display for that operation.
+Pi handles compaction and cancellation. Reloading during compaction may keep its native display for that operation.
 
 ![Rounded editor with the shimmer Working label and compact tool output](https://raw.githubusercontent.com/blazer2k/pi-extensions/main/packages/pi-tui-tweaks/media/rounded-editor.png)
 

@@ -43,7 +43,7 @@ afterEach(() => setKeybindings(previousKeybindings));
 function mkIndicatorHarness(colors?: {
   muted: ThemeColor;
   accent: ThemeColor;
-  success?: ThemeColor;
+  thinkingHigh?: ThemeColor;
   text?: ThemeColor;
 }) {
   const handlers: Record<string, Array<(...args: any[]) => void>> = {};
@@ -52,6 +52,7 @@ function mkIndicatorHarness(colors?: {
       handlers[event] = handlers[event] ?? [];
       handlers[event].push(handler);
     },
+    getThinkingLevel: () => "high",
   } as unknown as ExtensionAPI;
 
   let notifyCount = 0;
@@ -119,6 +120,13 @@ function installFakeClock(initialTime = 10_000) {
 }
 
 describe("working indicator rendering", () => {
+  let previousConfig: ReturnType<typeof getConfig>;
+  beforeEach(() => {
+    previousConfig = getConfig();
+    setTestConfig({ workingIndicator: { style: "shimmer" } });
+  });
+  afterEach(() => setTestConfig(previousConfig));
+
   it("separates duration and interrupt metadata with a middle dot", () => {
     const previous = getConfig();
     const clock = installFakeClock();
@@ -143,20 +151,22 @@ describe("working indicator rendering", () => {
     const { pi, ctx, handlers, getLastFrames } = mkIndicatorHarness({
       muted: rgbColor(10, 20, 30),
       accent: rgbColor(100, 150, 200),
-      success: rgbColor(20, 220, 60),
+      thinkingHigh: rgbColor(20, 220, 60),
       text: rgbColor(240, 245, 250),
     });
     ctx.ui.theme.fg = (color, text) => `[${color}]${text}`;
     const handle = registerWorkingIndicator(pi, ctx);
     try {
-      for (const [shimmerColor, r, g, b] of [
+      handlers.agent_start![0]!();
+      clock.advance(1_000);
+      for (const [color, r, g, b] of [
         ["accent", 27, 44, 62],
-        ["success", 12, 57, 36],
+        ["thinking", 12, 57, 36],
         ["text", 53, 62, 71],
       ] as const) {
         setTestConfig({
           workingIndicator: {
-            shimmerColor,
+            color,
             showDuration: true,
             showInterruptHint: true,
           },
@@ -164,7 +174,7 @@ describe("working indicator rendering", () => {
         handlers.agent_start![0]!();
         const frame = getLastFrames()![0]!;
         expect(frame).toStartWith(`\x1b[38;2;${r};${g};${b}mW\x1b[39m`);
-        expect(frame).toEndWith("[dim] (0s · escape to interrupt)");
+        expect(frame).toEndWith("[dim] (1s · escape to interrupt)");
       }
     } finally {
       handle.dispose();
@@ -187,6 +197,8 @@ describe("working indicator rendering", () => {
       const handle = registerWorkingIndicator(pi, ctx);
       try {
         handlers.agent_start![0]!();
+        clock.advance(1_000);
+        handlers.agent_start![0]!();
         expect(getLastFrames()![0]).toStartWith("\x1b[38;2;27;44;62mW\x1b[39m");
       } finally {
         handle.dispose();
@@ -203,6 +215,8 @@ describe("working indicator rendering", () => {
     const clock = installFakeClock(11_000);
     const handle = registerWorkingIndicator(pi, ctx);
     try {
+      handlers.agent_start![0]!();
+      clock.advance(1_000);
       handlers.agent_start![0]!();
       expect(getLastFrames()![0]).toStartWith("\x1b[38;2;255;47;47mW\x1b[39m");
       expect(getLastFrames()![0]).toContain("\x1b[38;2;255;224;224mk\x1b[39m");
@@ -224,8 +238,8 @@ describe("working indicator rendering", () => {
     });
     const handle = registerWorkingIndicator(pi, ctx);
     try {
-      for (const shimmerColor of ["accent", "success", "text"] as const) {
-        setTestConfig({ workingIndicator: { shimmerColor } });
+      for (const color of ["accent", "thinking", "text"] as const) {
+        setTestConfig({ workingIndicator: { color } });
         handlers.agent_start![0]!();
         expect(getLastFrames()![0]).toStartWith("[dim]Working");
         expect(getLastFrames()![0]).not.toContain("\x1b[38;2;");
@@ -238,11 +252,11 @@ describe("working indicator rendering", () => {
 
   it("reads current theme colors on each frame", () => {
     const previous = getConfig();
-    setTestConfig({ workingIndicator: { shimmerColor: "success" } });
+    setTestConfig({ workingIndicator: { color: "thinking" } });
     const colors = {
       muted: rgbColor(10, 20, 30),
       accent: rgbColor(100, 150, 200),
-      success: rgbColor(100, 150, 200),
+      thinkingHigh: rgbColor(100, 150, 200),
     };
     const { pi, ctx, handlers, getLastFrames } = mkIndicatorHarness(colors);
     const clock = installFakeClock();
@@ -251,7 +265,7 @@ describe("working indicator rendering", () => {
       handlers.agent_start![0]!();
       expect(getLastFrames()![0]).toStartWith("\x1b[38;2;10;20;30mW");
       colors.muted = rgbColor(40, 50, 60);
-      colors.success = rgbColor(200, 150, 100);
+      colors.thinkingHigh = rgbColor(200, 150, 100);
       clock.advance(1_000);
       handlers.agent_start![0]!();
       expect(getLastFrames()![0]).toStartWith("\x1b[38;2;70;69;67mW");
@@ -289,6 +303,48 @@ describe("working indicator rendering", () => {
       clock.advance(1_000);
       handlers.agent_start![0]!();
       expect(getLastFrames()![0]).toStartWith(base);
+    } finally {
+      handle.dispose();
+      clock.restore();
+    }
+  });
+
+  it("starts every task with the same animation, whatever the time", () => {
+    setTestConfig({
+      workingIndicator: {
+        style: "cycle",
+        showDuration: false,
+        showInterruptHint: false,
+      },
+    });
+    const colors = {
+      dim: rgbColor(0, 0, 0),
+      muted: rgbColor(10, 20, 30),
+      accent: rgbColor(100, 150, 200),
+    };
+    const clock = installFakeClock(1_000_000);
+    const { pi, ctx, handlers, getLastFrames } = mkIndicatorHarness(colors);
+    const handle = registerWorkingIndicator(pi, ctx);
+    const frameAfter = (milliseconds: number) => {
+      clock.advance(milliseconds);
+      handlers.agent_start![0]!();
+      return getLastFrames()![0]!;
+    };
+    try {
+      const runs = [0, 17_300, 41_900].map((idle) => {
+        const first = frameAfter(idle);
+        const second = frameAfter(1_000);
+        const decoding = frameAfter(11_700);
+        handlers.agent_settled![0]!();
+        return [first, second, decoding];
+      });
+      expect(runs[1]).toEqual(runs[0]!);
+      expect(runs[2]).toEqual(runs[0]!);
+
+      const [first, second, decoding] = runs[0]!.map(stripAnsi);
+      expect(first).toBe("Working");
+      expect(second).toBe("Working");
+      expect(decoding).not.toBe("Working");
     } finally {
       handle.dispose();
       clock.restore();
@@ -704,7 +760,7 @@ describe("shimmer compaction status", () => {
     const harness = mkIndicatorHarness({
       muted: rgbColor(10, 20, 30),
       accent: rgbColor(100, 150, 200),
-      success: rgbColor(20, 220, 60),
+      thinkingHigh: rgbColor(20, 220, 60),
     });
     const clock = installFakeClock(11_000);
     const handle = registerWorkingIndicator(harness.pi, harness.ctx);
@@ -716,7 +772,7 @@ describe("shimmer compaction status", () => {
       expect(stripAnsi(first)).toContain("Compacting (0s · ctrl+k to cancel)");
       setTestConfig({
         workingIndicator: {
-          shimmerColor: "success",
+          color: "thinking",
           showDuration: false,
           showInterruptHint: false,
         },

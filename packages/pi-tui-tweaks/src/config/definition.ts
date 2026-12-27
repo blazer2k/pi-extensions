@@ -31,13 +31,22 @@ const ConfigSchema = Type.Object(
         position: Type.Union([Type.Literal("above"), Type.Literal("border")], {
           default: "above",
         }),
-        style: Type.Union([Type.Literal("native"), Type.Literal("shimmer")], {
-          default: "shimmer",
-        }),
-        shimmerColor: Type.Union(
+        style: Type.Union(
+          [
+            Type.Literal("native"),
+            Type.Literal("shimmer"),
+            Type.Literal("rainbow"),
+            Type.Literal("pulse"),
+            Type.Literal("ink"),
+            Type.Literal("decode"),
+            Type.Literal("cycle"),
+          ],
+          { default: "cycle" },
+        ),
+        color: Type.Union(
           [
             Type.Literal("accent"),
-            Type.Literal("success"),
+            Type.Literal("thinking"),
             Type.Literal("text"),
           ],
           { default: "accent" },
@@ -130,18 +139,23 @@ export function getDefaultConfig(): Config {
   return Create(ConfigSchema);
 }
 
+/** Carries over settings saved before `position` and `color` existed. */
+function upgradeWorkingIndicator(saved: object): void {
+  const indicator = (saved as { workingIndicator?: unknown }).workingIndicator;
+  if (typeof indicator !== "object" || indicator === null) return;
+
+  const settings = indicator as Record<string, unknown>;
+  // The native style was always drawn in the border.
+  if (settings.style === "native" && !("position" in settings))
+    settings.position = "border";
+  if ("shimmerColor" in settings && !("color" in settings))
+    settings.color = settings.shimmerColor;
+}
+
 export function validateConfig(raw: unknown): Config {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw))
     return getDefaultConfig();
-  const config: Config = Repair(ConfigSchema, structuredClone(raw));
-
-  // Configs saved before `position` existed always drew the native style in
-  // the border.
-  const saved = (raw as { workingIndicator?: unknown }).workingIndicator;
-  if (
-    config.workingIndicator.style === "native" &&
-    !Object.hasOwn(Object(saved), "position")
-  )
-    config.workingIndicator.position = "border";
-  return config;
+  const saved = structuredClone(raw);
+  upgradeWorkingIndicator(saved);
+  return Repair(ConfigSchema, saved);
 }

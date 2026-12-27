@@ -267,7 +267,7 @@ describe("public renderer integration", () => {
       },
       workingIndicator: {
         ...initial.workingIndicator,
-        shimmerColor: "success",
+        color: "text",
       },
     } as const;
     writeFileSync(
@@ -419,7 +419,7 @@ describe("public renderer integration", () => {
   });
 
   it("reloads all editor styles with real Pi editor/footer setters and native embedded Working", async () => {
-    writeTestConfig({ workingIndicator: { shimmerColor: "success" } });
+    writeTestConfig({ workingIndicator: { color: "text" } });
     const { session, createTransport } = await createSession(true);
     const errors: unknown[] = [];
     const statuses = new Map([["offline", "offline status"]]);
@@ -538,6 +538,8 @@ describe("public renderer integration", () => {
         ["native", "native", "border"],
         ["compact", "shimmer", "above"],
         ["compact", "shimmer", "border"],
+        ["rounded", "cycle", "border"],
+        ["compact", "decode", "above"],
         ["compact", "native", "above"],
         ["compact", "native", "border"],
       ] as const) {

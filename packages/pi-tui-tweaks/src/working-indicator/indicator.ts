@@ -3,18 +3,11 @@ import {
   type ExtensionAPI,
   type ExtensionContext,
   type SessionBeforeCompactEvent,
-  type Theme,
 } from "@earendil-works/pi-coding-agent";
-import {
-  mixColors,
-  styleText,
-  Text,
-  truncateToWidth,
-  visibleWidth,
-} from "@earendil-works/pi-tui";
-import type { Config } from "../config/definition";
+import { Text, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { getConfig } from "../config/store";
 import type { BorderStatus, EditorStatusIndicator } from "../editor/frame";
+import { animateLabel, getHighlight } from "./label-animations";
 
 export const WIDGET_KEY = "pi-tui-tweaks:working-status";
 type CompactionReason = SessionBeforeCompactEvent["reason"];
@@ -79,38 +72,6 @@ function getRuntime(pi: ExtensionAPI): WorkingIndicatorRuntime {
   return runtime;
 }
 
-function shimmerText(
-  text: string,
-  theme: Theme,
-  color: Config["workingIndicator"]["shimmerColor"],
-): string {
-  if (theme.getColorMode() !== "truecolor") return theme.fg("dim", text);
-
-  const { muted, [color]: highlight } = theme.colors;
-  const t = Date.now() / 1000;
-  const chars = [...text];
-  const pad = 10;
-  const period = chars.length + pad * 2;
-  const sweep = 2.0;
-  const pos = ((t % sweep) / sweep) * period;
-  const half = 5.0;
-  let out = "";
-
-  for (let i = 0; i < chars.length; i++) {
-    const ch = chars[i]!;
-    const dist = Math.abs(i + pad - pos);
-    const intensity =
-      dist <= half ? 0.5 * (1 + Math.cos((Math.PI * dist) / half)) : 0;
-
-    out += styleText(
-      ch,
-      { fg: mixColors(muted, highlight, intensity * 0.9, "srgb") },
-      "truecolor",
-    );
-  }
-  return out;
-}
-
 export function assembleRunDuration(start: number): string {
   const duration = Date.now() - start;
   const totalSeconds = Math.round(duration / 1000);
@@ -131,7 +92,9 @@ export function registerWorkingIndicator(
   ctx: ExtensionContext,
 ) {
   const runtime = getRuntime(pi);
-  const inBorder = getConfig().workingIndicator.position === "border";
+  const { position, style: configuredStyle } = getConfig().workingIndicator;
+  const inBorder = position === "border";
+  const style = configuredStyle === "native" ? "shimmer" : configuredStyle;
   let runStartTime = 0;
   let animTimer: ReturnType<typeof setInterval> | null = null;
   let indicator: EditorStatusIndicator | undefined;
@@ -208,11 +171,17 @@ export function registerWorkingIndicator(
         ? "Compacting"
         : "Auto-compacting"
       : "Working";
-    const shimmered =
+    const startedAt = compacting ? compactionStartedAt : runStartTime;
+    const animated =
       promptStartedAt > 0
         ? ctx.ui.theme.fg("dim", label)
-        : shimmerText(label, ctx.ui.theme, cfg.shimmerColor);
-    const startedAt = compacting ? compactionStartedAt : runStartTime;
+        : animateLabel(
+            label,
+            ctx.ui.theme,
+            style,
+            getHighlight(cfg.color, () => pi.getThinkingLevel()),
+            startedAt > 0 ? Date.now() - startedAt : 0,
+          );
     const duration: string[] = [];
     const hint: string[] = [];
     if (startedAt > 0 && cfg.showDuration) {
@@ -228,7 +197,7 @@ export function registerWorkingIndicator(
         : "";
     const withSuffix = (parts: string[]) =>
       overflow +
-      shimmered +
+      animated +
       (parts.length > 0
         ? ctx.ui.theme.fg("dim", ` (${parts.join(" · ")})`)
         : "");
@@ -237,10 +206,10 @@ export function registerWorkingIndicator(
       withSuffix(duration),
       withSuffix([]),
     ].find((frame) => visibleWidth(frame) <= maxWidth);
-    return fitting ?? truncateToWidth(shimmered, maxWidth, "");
+    return fitting ?? truncateToWidth(animated, maxWidth, "");
   }
 
-  const shimmerBorderStatus: BorderStatus = {
+  const labelBorderStatus: BorderStatus = {
     // The frame keeps two columns free beside a full status.
     renderInBorder: (width) => formatFrame(Math.max(0, width - 2)),
     renderSpinnerInBorder: (width) => formatFrame(Math.max(0, width)),
@@ -318,10 +287,10 @@ export function registerWorkingIndicator(
       if (!inBorder || disposed || !indicator) return undefined;
       if (indicator.kind === "working")
         return runStartTime > 0 && promptStartedAt === 0
-          ? shimmerBorderStatus
+          ? labelBorderStatus
           : undefined;
       return indicator.kind === "compaction" && compactionReason !== undefined
-        ? shimmerBorderStatus
+        ? labelBorderStatus
         : indicator;
     },
     noteInput() {

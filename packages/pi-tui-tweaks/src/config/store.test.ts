@@ -45,8 +45,8 @@ describe("config validation", () => {
         align: "left",
       },
       workingIndicator: {
-        style: "shimmer",
-        shimmerColor: "accent",
+        style: "cycle",
+        color: "accent",
       },
       tools: { enabled: true, capitalizeMetadata: true, treeCorner: "rounded" },
       editor: {
@@ -64,11 +64,12 @@ describe("config validation", () => {
     expect(getConfig()).toEqual(getDefaultConfig());
   });
 
-  it("validates shimmer theme colors independently of style and duration", () => {
-    for (const shimmerColor of [
+  it("validates highlight colors independently of style and duration", () => {
+    for (const color of [
       "accent",
-      "success",
+      "thinking",
       "text",
+      "success",
       "dim",
       false,
       null,
@@ -80,7 +81,7 @@ describe("config validation", () => {
         validateConfig({
           workingIndicator: {
             style: "native",
-            shimmerColor,
+            color,
             showDuration: false,
           },
         }).workingIndicator,
@@ -88,10 +89,7 @@ describe("config validation", () => {
         ...getDefaultConfig().workingIndicator,
         position: "border",
         style: "native",
-        shimmerColor:
-          shimmerColor === "success" || shimmerColor === "text"
-            ? shimmerColor
-            : "accent",
+        color: color === "thinking" || color === "text" ? color : "accent",
         showDuration: false,
       });
     }
@@ -194,7 +192,7 @@ describe("config validation", () => {
       workingIndicator: {
         position: "border",
         style: "native",
-        shimmerColor: "accent",
+        color: "accent",
         showInterruptHint: false,
         showDuration: true,
       },
@@ -428,10 +426,33 @@ describe("config validation", () => {
     expect(position({ style: "shimmer", position: "top" })).toBe("above");
   });
 
-  it("accepts native and shimmer Working styles and rejects other values", () => {
-    for (const workingIndicatorStyle of [
+  it("carries a saved shimmerColor over to color", () => {
+    const upgrade = (workingIndicator: unknown) =>
+      validateConfig({ workingIndicator }).workingIndicator;
+
+    expect(upgrade({ shimmerColor: "text" }).color).toBe("text");
+    // No longer offered, so it returns to the default.
+    expect(upgrade({ shimmerColor: "success" }).color).toBe("accent");
+    expect(upgrade({ shimmerColor: "text", color: "thinking" }).color).toBe(
+      "thinking",
+    );
+    expect(upgrade({ shimmerColor: "text" })).not.toHaveProperty(
+      "shimmerColor",
+    );
+  });
+
+  it("accepts every Working style and rejects other values", () => {
+    const styles: unknown[] = [
       "native",
       "shimmer",
+      "rainbow",
+      "pulse",
+      "ink",
+      "decode",
+      "cycle",
+    ];
+    for (const workingIndicatorStyle of [
+      ...styles,
       "unsupported",
       false,
       null,
@@ -447,8 +468,10 @@ describe("config validation", () => {
             }),
         }),
       );
-      expect(getConfig().workingIndicator.style).toBe(
-        workingIndicatorStyle === "native" ? "native" : "shimmer",
+      expect<unknown>(getConfig().workingIndicator.style).toBe(
+        styles.includes(workingIndicatorStyle)
+          ? workingIndicatorStyle
+          : "cycle",
       );
     }
   });

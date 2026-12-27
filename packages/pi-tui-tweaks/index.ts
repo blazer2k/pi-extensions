@@ -66,7 +66,7 @@ export default function (pi: ExtensionAPI) {
         const { style, position } = getConfig().workingIndicator;
         // Without a host, the editor draws Pi's own indicator in its border.
         const working =
-          style === "shimmer"
+          style !== "native"
             ? registerWorkingIndicator(pi, ctx)
             : position === "above"
               ? registerNativeWorkingIndicator(ctx)
