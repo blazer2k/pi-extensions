@@ -14,15 +14,20 @@ const plainBorder = (text: string) => text;
 const frameData: EditorFrameData = {
   cwd: "/repo",
   modelId: "m",
+  provider: null,
   thinkingLevel: null,
   pct: "42%",
   pctValue: 42,
+  autoCompact: false,
   inputTokens: 0,
   outputTokens: 0,
   cacheReadTokens: 0,
   cacheWriteTokens: 0,
   totalCost: 0,
+  cacheHitRate: null,
+  showTokens: true,
   showCacheTokens: false,
+  showCacheHitRate: false,
   showCost: false,
 };
 
@@ -86,6 +91,88 @@ describe("frameEditorLines", () => {
     ).at(-1)!;
 
     expect(bottom).toContain("↑1.5k ↓500 R2.0k W3.0k $0.25 42%");
+
+    const withoutTokens = frameEditorLines(
+      nativeLines,
+      80,
+      { ...usage, showTokens: false },
+      footerTheme,
+      plainBorder,
+    ).at(-1)!;
+    expect(withoutTokens).toContain("─ R2.0k W3.0k $0.25 42%");
+  });
+
+  it("shows the cache hit rate only when enabled and the cache was used", () => {
+    const render = (data: Partial<EditorFrameData>) =>
+      frameEditorLines(
+        ["─".repeat(78), "─".repeat(78)],
+        80,
+        { ...frameData, cacheReadTokens: 2_000, cacheHitRate: 68.24, ...data },
+        footerTheme,
+        plainBorder,
+      ).at(-1)!;
+
+    expect(render({})).not.toContain("CH");
+    expect(render({ showCacheHitRate: true })).toContain(" CH68.2% 42% ");
+    expect(
+      render({
+        showCacheHitRate: true,
+        showCacheTokens: true,
+        showCost: true,
+        totalCost: 0.25,
+      }),
+    ).toContain(" R2.0k CH68.2% $0.25 42% ");
+    expect(render({ showCacheHitRate: true, cacheHitRate: 0 })).toContain(
+      " CH0.0% ",
+    );
+    expect(
+      render({ showCacheHitRate: true, cacheHitRate: null }),
+    ).not.toContain("CH");
+    expect(
+      render({ showCacheHitRate: true, cacheHitRate: 0, cacheReadTokens: 0 }),
+    ).not.toContain("CH");
+  });
+
+  it("drops the provider, then the auto marker, before shortening the rest", () => {
+    const data: EditorFrameData = {
+      ...frameData,
+      modelId: "model",
+      provider: "forge",
+      thinkingLevel: "high",
+      autoCompact: true,
+    };
+    const rounded = (width: number) =>
+      frameEditorLines(
+        ["─".repeat(width - 2), "─".repeat(width - 2)],
+        width,
+        data,
+        footerTheme,
+        plainBorder,
+      ).at(-1)!;
+
+    expect(rounded(39)).toBe("╰─ (forge) model · high ─ 42% (auto) ─╯");
+    expect(rounded(38)).toBe("╰─ model · high ──────── 42% (auto) ─╯");
+    expect(rounded(31)).toBe("╰─ model · high ─ 42% (auto) ─╯");
+    expect(rounded(30)).toBe("╰─ model · high ─────── 42% ─╯");
+
+    const scrolled = (width: number) =>
+      buildCompactBottomLine(width, data, footerTheme, plainBorder, 3);
+    expect(scrolled(70)).toContain("── (forge) model · high ─");
+    expect(scrolled(70)).toContain("─ 42% (auto) ──");
+    expect(scrolled(50)).toContain("── model · high ─");
+    expect(scrolled(50)).toContain("─ 42% (auto) ──");
+  });
+
+  it("colors the auto marker with the context usage", () => {
+    const colored: string[] = [];
+    frameEditorLines(
+      ["─".repeat(78), "─".repeat(78)],
+      80,
+      { ...frameData, pct: "95%", pctValue: 95, autoCompact: true },
+      { fg: (color, text) => (colored.push(`${color}:${text}`), text) },
+      plainBorder,
+    );
+    expect(colored).toEqual(["error:95% (auto)"]);
   });
 
   it("uses the frame color for status text and semantic alert colors", () => {
@@ -124,7 +211,7 @@ describe("frameEditorLines", () => {
 
     const normal = renderWithContext("42%", 42);
     expect(normal.borderCalls).toEqual(
-      expect.arrayContaining(["model", "(high)", "↑1.5k", "↓500", "42%"]),
+      expect.arrayContaining(["model", "· high", "↑1.5k", "↓500", "42%"]),
     );
     expect(normal.themeCalls).toEqual([]);
 
@@ -251,7 +338,7 @@ describe("compact editor rules", () => {
       plainBorder,
       0,
     );
-    expect(bottom).toContain("m (high)");
+    expect(bottom).toContain("m · high");
     expect(bottom).toContain("↑1.5k ↓500 R2.0k W3.0k $0.25 95%");
     expect(colors).toEqual(["error"]);
   });

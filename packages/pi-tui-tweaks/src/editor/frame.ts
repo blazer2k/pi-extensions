@@ -20,15 +20,20 @@ export type FooterTheme = {
 export interface EditorFrameData {
   cwd: string;
   modelId: string;
+  provider: string | null;
   thinkingLevel: string | null;
   pct: string;
   pctValue: number | null;
+  autoCompact: boolean;
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;
   cacheWriteTokens: number;
   totalCost: number;
+  cacheHitRate: number | null;
+  showTokens: boolean;
   showCacheTokens: boolean;
+  showCacheHitRate: boolean;
   showCost: boolean;
 }
 
@@ -78,10 +83,10 @@ function buildTopLine(
 function getUsageParts(data: EditorFrameData, border: BorderFn): string[] {
   const parts: string[] = [];
 
-  if (data.inputTokens > 0) {
+  if (data.showTokens && data.inputTokens > 0) {
     parts.push(border(`↑${formatTokens(data.inputTokens)}`));
   }
-  if (data.outputTokens > 0) {
+  if (data.showTokens && data.outputTokens > 0) {
     parts.push(border(`↓${formatTokens(data.outputTokens)}`));
   }
   if (data.showCacheTokens && data.cacheReadTokens > 0) {
@@ -89,6 +94,13 @@ function getUsageParts(data: EditorFrameData, border: BorderFn): string[] {
   }
   if (data.showCacheTokens && data.cacheWriteTokens > 0) {
     parts.push(border(`W${formatTokens(data.cacheWriteTokens)}`));
+  }
+  if (
+    data.showCacheHitRate &&
+    data.cacheHitRate !== null &&
+    (data.cacheReadTokens > 0 || data.cacheWriteTokens > 0)
+  ) {
+    parts.push(border(`CH${data.cacheHitRate.toFixed(1)}%`));
   }
   if (data.showCost && data.totalCost > 0) {
     parts.push(border(`$${data.totalCost.toFixed(2)}`));
@@ -102,23 +114,25 @@ function colorContextUsage(
   theme: FooterTheme,
   border: BorderFn,
 ): string {
+  const text = data.autoCompact ? `${data.pct} (auto)` : data.pct;
   if (data.pctValue !== null && data.pctValue > 90) {
-    return theme.fg("error", data.pct);
+    return theme.fg("error", text);
   }
   if (data.pctValue !== null && data.pctValue > 70) {
-    return theme.fg("warning", data.pct);
+    return theme.fg("warning", text);
   }
-  return border(data.pct);
+  return border(text);
 }
 
-function getBottomParts(
+function formatBottomParts(
   data: EditorFrameData,
   theme: FooterTheme,
   border: BorderFn,
 ): { left: string; right: string } {
   const modelParts = [border(data.modelId)];
+  if (data.provider) modelParts.unshift(border(`(${data.provider})`));
   if (data.thinkingLevel) {
-    modelParts.push(border(`(${data.thinkingLevel})`));
+    modelParts.push(border(`· ${data.thinkingLevel}`));
   }
 
   const usageParts = getUsageParts(data, border);
@@ -129,6 +143,25 @@ function getBottomParts(
   };
 }
 
+// Drops the provider, then the auto-compaction marker, before callers have to
+// truncate the model or usage.
+function getBottomParts(
+  data: EditorFrameData,
+  theme: FooterTheme,
+  border: BorderFn,
+  fits: (leftWidth: number, rightWidth: number) => boolean,
+): { left: string; right: string } {
+  let parts = formatBottomParts(data, theme, border);
+  for (const omitted of [
+    { provider: null },
+    { provider: null, autoCompact: false },
+  ]) {
+    if (fits(visibleWidth(parts.left), visibleWidth(parts.right))) break;
+    parts = formatBottomParts({ ...data, ...omitted }, theme, border);
+  }
+  return parts;
+}
+
 function buildBottomLine(
   width: number,
   data: EditorFrameData,
@@ -136,12 +169,17 @@ function buildBottomLine(
   border: BorderFn,
   rounded: boolean,
 ): string {
-  const parts = getBottomParts(data, theme, border);
+  const available = Math.max(1, width - 5);
+  const parts = getBottomParts(
+    data,
+    theme,
+    border,
+    (left, right) => left + right <= available,
+  );
   let bottomLeft = parts.left;
   let bottomRight = parts.right;
   let leftWidth = visibleWidth(bottomLeft);
   let rightWidth = visibleWidth(bottomRight);
-  const available = Math.max(1, width - 5);
 
   if (leftWidth + rightWidth > available) {
     const rightBudget = Math.min(
@@ -239,7 +277,15 @@ export function buildCompactBottomLine(
   hiddenLineCount: number,
 ): string {
   if (hiddenLineCount > 0) {
-    const { left, right } = getBottomParts(data, theme, border);
+    const noticeWidth = visibleWidth(` ↓ ${hiddenLineCount} more `);
+    const sideBudget = Math.floor((width - noticeWidth) / 2) - 3;
+    const { left, right } = getBottomParts(
+      data,
+      theme,
+      border,
+      (leftWidth, rightWidth) =>
+        leftWidth <= sideBudget && rightWidth <= sideBudget,
+    );
     return buildScrollLine(width, left, right, "↓", hiddenLineCount, border);
   }
   return truncateToWidth(

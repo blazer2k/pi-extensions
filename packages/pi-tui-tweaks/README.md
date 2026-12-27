@@ -103,12 +103,17 @@ When `tools.showExpansionHint` is enabled, expand/collapse hints follow Pi's con
 | -------------------------- | ------------------------------------ | ----------- | -------------------------------------------------------------------------------- |
 | `editor.style`             | `"native" \| "compact" \| "rounded"` | `"rounded"` | Use Pi's editor, horizontal rules, or a rounded border.                          |
 | `editor.color`             | `"thinking" \| "dim" \| "muted"`     | `"dim"`     | Color custom editor borders and metadata; `thinking` follows the thinking level. |
+| `editor.showProvider`      | boolean                              | `true`      | Show the provider before the model when more than one is available.              |
 | `editor.showThinkingLevel` | boolean                              | `true`      | Show the thinking level beside the model.                                        |
+| `editor.showTokens`        | boolean                              | `true`      | Show total input and output tokens, such as `↑5.5k ↓827`.                        |
 | `editor.showCacheTokens`   | boolean                              | `false`     | Show cache read/write token usage.                                               |
+| `editor.showCacheHitRate`  | boolean                              | `false`     | Show the share of the latest prompt read from cache, such as `CH68.2%`.          |
 | `editor.showCost`          | boolean                              | `true`      | Show total session cost.                                                         |
 | `editor.showBranch`        | boolean                              | `true`      | Show the Git branch beside the working directory.                                |
 
 `editor.color` and the `editor.show*` settings apply only to compact and rounded styles. The native style keeps Pi's editor and footer unchanged.
+
+As in Pi's footer, the provider appears only when models from more than one provider are available, and `(auto)` follows the context usage while auto-compaction is on. Narrow terminals hide the provider first, then `(auto)`.
 
 ![Compact editor with thinking-level colors, dot status indicators, and square tool-tree connectors](https://raw.githubusercontent.com/blazer2k/pi-extensions/main/packages/pi-tui-tweaks/media/compact-editor.png)
 

@@ -69,6 +69,7 @@ function createEditor(
     cwd: "/repo",
     model: {
       id: "test-model",
+      provider: "forge",
       contextWindow: 100_000,
       reasoning: true,
       thinkingLevelMap: { high: "high" },
@@ -76,8 +77,11 @@ function createEditor(
     getContextUsage: () => ({ percent: 75 }),
     ui: { theme: uiTheme },
   } as unknown as ExtensionContext;
+  const settings: { compaction?: { enabled?: boolean } } = {};
+  let providerCount = 2;
   const pi = {
     getThinkingLevel: () => "high",
+    getSettings: () => settings,
   } as unknown as ExtensionAPI;
   const tui = {
     terminal: { rows: 24 },
@@ -101,12 +105,14 @@ function createEditor(
     context,
     pi,
     () => "main",
+    () => providerCount,
     () => ({
       inputTokens: 1_500,
       outputTokens: 500,
       cacheReadTokens: 2_000,
       cacheWriteTokens: 3_000,
       totalCost: 0.25,
+      cacheHitRate: 68.24,
     }),
     style,
     onStatusIndicator,
@@ -117,6 +123,10 @@ function createEditor(
     editor,
     uiTheme,
     pi,
+    settings,
+    setProviderCount: (count: number) => {
+      providerCount = count;
+    },
     native: new CustomEditor(tui, editorTheme, keybindings, { paddingX: 1 }),
     getFrameColors: () => frameColors,
     getDimFrameCalls: () => dimFrameCalls,
@@ -166,7 +176,7 @@ describe("EnhancedEditor", () => {
     const output = editor.render(80).join("\n");
 
     expect(output).toContain("/repo (main)");
-    expect(output).toContain("test-model (high)");
+    expect(output).toContain("test-model · high");
     expect(output).toContain("↑1.5k ↓500 $0.25 75.0%/100k");
     expect(getDimFrameCalls()).toBeGreaterThan(0);
     expect(getThinkingBorderCalls()).toBe(0);
@@ -272,30 +282,59 @@ describe("EnhancedEditor", () => {
       const { editor } = createEditor("hello", style);
       setTestConfig({
         editor: {
+          showProvider: false,
           showThinkingLevel: false,
           showBranch: false,
+          showTokens: false,
           showCacheTokens: false,
+          showCacheHitRate: false,
           showCost: false,
         },
       });
       const hidden = editor.render(120).join("\n");
-      expect(hidden).not.toContain("(high)");
+      expect(hidden).not.toContain("(forge)");
+      expect(hidden).not.toContain("· high");
       expect(hidden).not.toContain("(main)");
+      expect(hidden).not.toContain("↑");
+      expect(hidden).not.toContain("↓");
       expect(hidden).not.toContain("R2.0k");
       expect(hidden).not.toContain("W3.0k");
+      expect(hidden).not.toContain("CH");
       expect(hidden).not.toContain("$0.25");
       setTestConfig({
         editor: {
+          showProvider: true,
           showThinkingLevel: true,
           showBranch: true,
+          showTokens: true,
           showCacheTokens: true,
+          showCacheHitRate: true,
           showCost: true,
         },
       });
       const shown = editor.render(120).join("\n");
-      expect(shown).toContain("(high)");
+      expect(shown).toContain("(forge) test-model · high");
       expect(shown).toContain("(main)");
-      expect(shown).toContain("R2.0k W3.0k $0.25");
+      expect(shown).toContain("↑1.5k ↓500 R2.0k W3.0k CH68.2% $0.25");
+    }
+  });
+
+  it("follows Pi's provider count and auto-compaction setting", () => {
+    for (const style of ["compact", "rounded"] as const) {
+      const { editor, settings, setProviderCount } = createEditor("hi", style);
+      const bottom = () => editor.render(120).at(-1)!;
+
+      expect(bottom()).toContain(" (forge) test-model · high ");
+      expect(bottom()).toContain(" 75.0%/100k (auto) ");
+
+      setProviderCount(1);
+      settings.compaction = { enabled: false };
+      expect(bottom()).toContain("─ test-model · high ");
+      expect(bottom()).not.toContain("(forge)");
+      expect(bottom()).not.toContain("(auto)");
+
+      settings.compaction = {};
+      expect(bottom()).toContain("(auto)");
     }
   });
 

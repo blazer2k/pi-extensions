@@ -36,6 +36,7 @@ export class EnhancedEditor extends CustomEditor {
     private readonly ctx: ExtensionContext,
     private readonly pi: ExtensionAPI,
     private readonly getGitBranch: () => string | null,
+    private readonly getProviderCount: () => number,
     private readonly getCurrentUsage: () => SessionUsage,
     private readonly style: Exclude<Config["editor"]["style"], "native">,
     private readonly onStatusIndicator?: (
@@ -70,6 +71,10 @@ export class EnhancedEditor extends CustomEditor {
       {
         cwd: this.ctx.cwd,
         modelId: this.ctx.model?.id,
+        provider:
+          this.getProviderCount() > 1
+            ? (this.ctx.model?.provider ?? null)
+            : null,
         modelContextWindow: this.ctx.model?.contextWindow,
         modelSupportsReasoning: this.ctx.model?.reasoning === true,
         activeThinkingLevel: thinkingLevel ?? null,
@@ -79,6 +84,7 @@ export class EnhancedEditor extends CustomEditor {
           supportedLevels[thinkingLevel] !== null,
         ),
         contextPercent: this.ctx.getContextUsage()?.percent ?? null,
+        autoCompact: this.pi.getSettings().compaction?.enabled ?? true,
         gitBranch: config.editor.showBranch ? this.getGitBranch() : null,
         usage: this.getCurrentUsage(),
       },

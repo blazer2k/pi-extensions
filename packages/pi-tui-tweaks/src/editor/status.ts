@@ -8,11 +8,14 @@ type EditorStatusConfig = Pick<Config, "editor">;
 export type EditorStatusInput = {
   cwd: string;
   modelId?: string;
+  /** Set only when Pi has models from more than one provider. */
+  provider: string | null;
   modelContextWindow?: number;
   modelSupportsReasoning: boolean;
   activeThinkingLevel: string | null;
   activeThinkingLevelSupported: boolean;
   contextPercent: number | null;
+  autoCompact: boolean;
   gitBranch: string | null;
   usage: SessionUsage;
 };
@@ -53,11 +56,15 @@ export function buildEditorFrameData(
   return {
     cwd,
     modelId: input.modelId ?? "?",
+    provider: config.editor.showProvider ? input.provider : null,
     thinkingLevel: getVisibleThinkingLevel(input, config),
     pct,
     pctValue: input.contextPercent,
+    autoCompact: input.autoCompact,
     ...input.usage,
+    showTokens: config.editor.showTokens,
     showCacheTokens: config.editor.showCacheTokens,
+    showCacheHitRate: config.editor.showCacheHitRate,
     showCost: config.editor.showCost,
   };
 }

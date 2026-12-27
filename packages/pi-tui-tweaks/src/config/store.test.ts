@@ -52,8 +52,11 @@ describe("config validation", () => {
       editor: {
         style: "rounded",
         color: "dim",
+        showProvider: true,
         showThinkingLevel: true,
+        showTokens: true,
         showCacheTokens: false,
+        showCacheHitRate: false,
         showCost: true,
         showBranch: true,
       },
@@ -176,7 +179,10 @@ describe("config validation", () => {
         editor: {
           style: "compact",
           color: "muted",
+          showProvider: 0,
+          showTokens: null,
           showCacheTokens: 1,
+          showCacheHitRate: "true",
           showCost: "false",
           showBranch: null,
         },

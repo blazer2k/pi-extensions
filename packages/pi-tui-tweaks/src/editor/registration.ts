@@ -17,6 +17,7 @@ export function registerEditor(
   if (style === "native") return { dispose() {} };
 
   let getGitBranch: () => string | null = () => null;
+  let getProviderCount: () => number = () => 0;
   let footerOwned = false;
   let disposed = false;
   // Every appended entry becomes the new leaf, so the leaf ID changes whenever
@@ -38,6 +39,7 @@ export function registerEditor(
   ctx.ui.setFooter((tui, theme, footerData) => {
     footerOwned = true;
     getGitBranch = () => footerData.getGitBranch();
+    getProviderCount = () => footerData.getAvailableProviderCount();
     const statuses = footerData.getExtensionStatuses();
     const disposeBranchChange = footerData.onBranchChange?.(() =>
       tui.requestRender(),
@@ -64,6 +66,7 @@ export function registerEditor(
       ctx,
       pi,
       () => getGitBranch(),
+      () => getProviderCount(),
       getCurrentUsage,
       style,
       onStatusIndicator,

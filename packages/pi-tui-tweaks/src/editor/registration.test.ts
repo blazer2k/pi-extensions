@@ -43,6 +43,7 @@ describe("registerEditor", () => {
       });
       const pi = {
         getThinkingLevel: () => "off",
+        getSettings: () => ({}),
       } as unknown as ExtensionAPI;
       const previousEditor = () => ({ render: () => [] });
       let editorFactory: Function = previousEditor;
@@ -52,9 +53,10 @@ describe("registerEditor", () => {
       const entries: unknown[] = [];
       let leafId: string | null = null;
       let usageScans = 0;
+      let providerCount = 1;
       const ctx = {
         cwd: "/repo",
-        model: undefined,
+        model: { id: "m", provider: "forge" },
         getContextUsage: () => undefined,
         sessionManager: {
           getEntries: () => {
@@ -90,6 +92,7 @@ describe("registerEditor", () => {
       };
       const footer = footerFactory!(tui, footerTheme, {
         getGitBranch: () => "main",
+        getAvailableProviderCount: () => providerCount,
         getExtensionStatuses: () => new Map([["status", "ready"]]),
         onBranchChange: () => () => {},
       });
@@ -102,6 +105,10 @@ describe("registerEditor", () => {
       );
       expect(editor.render(40).join("\n")).toContain("/repo (main)");
       expect(editor.render(80).join("\n")).not.toContain("$");
+
+      expect(editor.render(80).join("\n")).not.toContain("(forge)");
+      providerCount = 2;
+      expect(editor.render(80).join("\n")).toContain(" (forge) m ");
 
       // Usage recorded between turns (pi.appendUsage(), cache warming) shows
       // on the next render without waiting for an agent event.
@@ -136,6 +143,7 @@ describe("registerEditor", () => {
       editorFactory = replacement;
       const nextFooter = footerFactory!(tui, footerTheme, {
         getGitBranch: () => "main",
+        getAvailableProviderCount: () => providerCount,
         getExtensionStatuses: () => new Map(),
         onBranchChange: () => () => {},
       });
