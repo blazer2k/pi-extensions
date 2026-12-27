@@ -5,13 +5,13 @@ import type {
 import type { Handle } from "../shared/handle";
 import { getConfig } from "../config/store";
 import { EnhancedEditor } from "./component";
-import { formatStatusLine, type EditorStatusIndicator } from "./frame";
+import { formatStatusLine, type EditorStatusHost } from "./frame";
 import { getTotalUsage, type SessionUsage } from "./usage";
 
 export function registerEditor(
   pi: ExtensionAPI,
   ctx: ExtensionContext,
-  onStatusIndicator?: (indicator: EditorStatusIndicator | undefined) => void,
+  statusHost?: EditorStatusHost,
 ): Handle {
   const style = getConfig().editor.style;
   if (style === "native") return { dispose() {} };
@@ -69,7 +69,7 @@ export function registerEditor(
       () => getProviderCount(),
       getCurrentUsage,
       style,
-      onStatusIndicator,
+      statusHost,
     );
 
   ctx.ui.setEditorComponent(editorFactory);

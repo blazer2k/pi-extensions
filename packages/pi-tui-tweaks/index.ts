@@ -11,6 +11,7 @@ import {
 import { clearBlinkTimers } from "./src/tools/rendering/state";
 import { registerTuiCapture } from "./src/tools/rendering/tui-runtime";
 import { registerWorkingIndicator } from "./src/working-indicator/indicator";
+import { registerNativeWorkingIndicator } from "./src/working-indicator/native";
 
 function disposeHandles(handles: readonly Handle[], description: string): void {
   for (const handle of handles) {
@@ -62,12 +63,16 @@ export default function (pi: ExtensionAPI) {
       if (tools.enabled) uiHandles.push(registerTuiCapture(ctx));
       uiHandles.push(registerHeader(pi, ctx));
       if (getConfig().editor.style !== "native") {
+        const { style, position } = getConfig().workingIndicator;
+        // Without a host, the editor draws Pi's own indicator in its border.
         const working =
-          getConfig().workingIndicator.style === "shimmer"
+          style === "shimmer"
             ? registerWorkingIndicator(pi, ctx)
-            : undefined;
+            : position === "above"
+              ? registerNativeWorkingIndicator(ctx)
+              : undefined;
         if (working) uiHandles.push(working);
-        uiHandles.push(registerEditor(pi, ctx, working?.setStatusIndicator));
+        uiHandles.push(registerEditor(pi, ctx, working));
       }
       ctx.ui.setHiddenThinkingLabel("(think)");
       uiHandles.push({

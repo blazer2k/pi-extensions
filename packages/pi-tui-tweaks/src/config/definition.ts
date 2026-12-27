@@ -28,6 +28,9 @@ const ConfigSchema = Type.Object(
     ),
     workingIndicator: Type.Object(
       {
+        position: Type.Union([Type.Literal("above"), Type.Literal("border")], {
+          default: "above",
+        }),
         style: Type.Union([Type.Literal("native"), Type.Literal("shimmer")], {
           default: "shimmer",
         }),
@@ -130,5 +133,15 @@ export function getDefaultConfig(): Config {
 export function validateConfig(raw: unknown): Config {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw))
     return getDefaultConfig();
-  return Repair(ConfigSchema, structuredClone(raw));
+  const config: Config = Repair(ConfigSchema, structuredClone(raw));
+
+  // Configs saved before `position` existed always drew the native style in
+  // the border.
+  const saved = (raw as { workingIndicator?: unknown }).workingIndicator;
+  if (
+    config.workingIndicator.style === "native" &&
+    !Object.hasOwn(Object(saved), "position")
+  )
+    config.workingIndicator.position = "border";
+  return config;
 }

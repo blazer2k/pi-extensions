@@ -59,16 +59,19 @@ Compact and large headers follow Pi's [`quietStartup`](https://pi.dev/docs/lates
 
 ## Working indicator
 
-| Setting                              | Type                              | Default     | Description                                                                          |
-| ------------------------------------ | --------------------------------- | ----------- | ------------------------------------------------------------------------------------ |
-| `workingIndicator.style`             | `"native" \| "shimmer"`           | `"shimmer"` | Embed Pi's status indicators in the editor border or show standalone shimmer labels. |
-| `workingIndicator.shimmerColor`      | `"text" \| "accent" \| "success"` | `"accent"`  | Theme color used for the shimmer highlight.                                          |
-| `workingIndicator.showInterruptHint` | boolean                           | `true`      | Show the configured interrupt or cancel key beside shimmer labels.                   |
-| `workingIndicator.showDuration`      | boolean                           | `true`      | Show elapsed Working and compaction time, and total Working time afterward.          |
+| Setting                              | Type                              | Default     | Description                                                                 |
+| ------------------------------------ | --------------------------------- | ----------- | --------------------------------------------------------------------------- |
+| `workingIndicator.position`          | `"above" \| "border"`             | `"above"`   | Show the indicator above the editor or at the left of its top border.       |
+| `workingIndicator.style`             | `"native" \| "shimmer"`           | `"shimmer"` | Use Pi's animated spinner or a shimmer label.                               |
+| `workingIndicator.shimmerColor`      | `"text" \| "accent" \| "success"` | `"accent"`  | Theme color used for the shimmer highlight.                                 |
+| `workingIndicator.showInterruptHint` | boolean                           | `true`      | Show the configured interrupt or cancel key beside shimmer labels.          |
+| `workingIndicator.showDuration`      | boolean                           | `true`      | Show elapsed Working and compaction time, and total Working time afterward. |
 
 These settings apply only to compact and rounded editors. With `editor.style: "native"`, Pi manages the status indicators and all `workingIndicator` settings are ignored.
 
-The color, interrupt hint, and duration settings apply only to `"shimmer"`. It shows `Working`, `Compacting`, or `Auto-compacting` above the editor. The shimmer animation requires truecolor; otherwise the label is static, dim text.
+The color, interrupt hint, and duration settings apply only to `"shimmer"`. It shows `Working`, `Compacting`, or `Auto-compacting`. The shimmer animation requires truecolor; otherwise the label is static, dim text.
+
+Any style works in either position, in both the compact and rounded editors. In a narrow border, the working directory is shortened first; a shimmer label then drops its key hint and its time.
 
 Working and compaction have separate elapsed-time clocks. The Working total includes automatic compaction; the compaction clock shows only that operation. Both exclude time spent waiting for UI prompts. `Worked for...` shows the total; compaction has no separate completion notification.
 

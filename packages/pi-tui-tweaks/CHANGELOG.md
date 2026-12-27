@@ -9,10 +9,12 @@ The initial `0.1.0` release was published as `@blazer2k/pi-ui-enhancements`.
 - The compact and rounded editors show the model's provider, such as `(forge) model`, when more than one provider is available, and `(auto)` after the context usage while auto-compaction is on. Both follow Pi's footer and are hidden first when space is tight. Set `editor.showProvider` to `false` to always hide the provider.
 - `editor.showCacheHitRate` shows how much of the latest prompt was read from cache, such as `CH68.2%`. It is off by default.
 - `editor.showTokens` controls the input and output token counts, such as `↑5.5k ↓827`. It is on by default, so nothing changes unless you turn it off.
+- `workingIndicator.position` shows the indicator above the editor (`"above"`, the default) or at the left of its top border (`"border"`). It works with both indicator styles, in the compact and rounded editors.
 
 **Changed**
 
 - The editor shows the thinking level as `model · high` instead of `model (high)`, using the same separator as tool rows.
+- `workingIndicator.style` now sets only the animation. Existing configs with `"native"` get `position: "border"`, so Pi's spinner stays where it was.
 
 ## [0.2.6] - 2026-12-25
 

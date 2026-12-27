@@ -115,7 +115,7 @@ function createEditor(
       cacheHitRate: 68.24,
     }),
     style,
-    onStatusIndicator,
+    onStatusIndicator && { setStatusIndicator: onStatusIndicator },
   );
   editor.setText(command);
 

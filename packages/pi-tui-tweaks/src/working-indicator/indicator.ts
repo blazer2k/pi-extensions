@@ -10,12 +10,13 @@ import {
   styleText,
   Text,
   truncateToWidth,
+  visibleWidth,
 } from "@earendil-works/pi-tui";
 import type { Config } from "../config/definition";
 import { getConfig } from "../config/store";
-import type { EditorStatusIndicator } from "../editor/frame";
+import type { BorderStatus, EditorStatusIndicator } from "../editor/frame";
 
-const WIDGET_KEY = "pi-tui-tweaks:working-status";
+export const WIDGET_KEY = "pi-tui-tweaks:working-status";
 type CompactionReason = SessionBeforeCompactEvent["reason"];
 
 // 10 FPS - position is wall-clock based, so sweep speed is unchanged;
@@ -32,6 +33,7 @@ type WorkingIndicatorSession = {
   noteMessageEnd(message: WorkingIndicatorAssistantMessage | undefined): void;
   noteCompaction(reason: CompactionReason): void;
   setStatusIndicator(indicator: EditorStatusIndicator | undefined): void;
+  getBorderStatus(): BorderStatus | undefined;
   noteInput(): void;
   pauseForPrompt(): void;
   resumeAfterPrompt(): void;
@@ -129,6 +131,7 @@ export function registerWorkingIndicator(
   ctx: ExtensionContext,
 ) {
   const runtime = getRuntime(pi);
+  const inBorder = getConfig().workingIndicator.position === "border";
   let runStartTime = 0;
   let animTimer: ReturnType<typeof setInterval> | null = null;
   let indicator: EditorStatusIndicator | undefined;
@@ -153,6 +156,7 @@ export function registerWorkingIndicator(
             stopAnimation();
             return [];
           }
+          if (inBorder) return [];
           const compacting =
             indicator.kind === "compaction" && compactionReason !== undefined;
           // The widget container supplies the leading gap; retain the gap below the status.
@@ -194,7 +198,8 @@ export function registerWorkingIndicator(
     stopAnimation();
   }
 
-  function formatFrame(): string {
+  /** Drops the key hint, then the time, then the overflow notice to fit. */
+  function formatFrame(maxWidth = Infinity): string {
     const cfg = getConfig().workingIndicator;
     const compacting =
       indicator?.kind === "compaction" && compactionReason !== undefined;
@@ -208,28 +213,39 @@ export function registerWorkingIndicator(
         ? ctx.ui.theme.fg("dim", label)
         : shimmerText(label, ctx.ui.theme, cfg.shimmerColor);
     const startedAt = compacting ? compactionStartedAt : runStartTime;
-    const suffixParts: string[] = [];
+    const duration: string[] = [];
+    const hint: string[] = [];
     if (startedAt > 0 && cfg.showDuration) {
       const paused = promptStartedAt > 0 ? Date.now() - promptStartedAt : 0;
-      suffixParts.push(assembleRunDuration(startedAt + paused));
+      duration.push(assembleRunDuration(startedAt + paused));
     }
     const interrupt = keyText("app.interrupt");
     if (cfg.showInterruptHint && interrupt)
-      suffixParts.push(
-        `${interrupt} to ${compacting ? "cancel" : "interrupt"}`,
-      );
+      hint.push(`${interrupt} to ${compacting ? "cancel" : "interrupt"}`);
     const overflow =
       compacting && compactionReason === "overflow"
         ? ctx.ui.theme.fg("dim", "Context overflow detected, ")
         : "";
-    return (
+    const withSuffix = (parts: string[]) =>
       overflow +
       shimmered +
-      (suffixParts.length > 0
-        ? ctx.ui.theme.fg("dim", ` (${suffixParts.join(" · ")})`)
-        : "")
-    );
+      (parts.length > 0
+        ? ctx.ui.theme.fg("dim", ` (${parts.join(" · ")})`)
+        : "");
+    const fitting = [
+      withSuffix([...duration, ...hint]),
+      withSuffix(duration),
+      withSuffix([]),
+    ].find((frame) => visibleWidth(frame) <= maxWidth);
+    return fitting ?? truncateToWidth(shimmered, maxWidth, "");
   }
+
+  const shimmerBorderStatus: BorderStatus = {
+    // The frame keeps two columns free beside a full status.
+    renderInBorder: (width) => formatFrame(Math.max(0, width - 2)),
+    renderSpinnerInBorder: (width) => formatFrame(Math.max(0, width)),
+    invalidate() {},
+  };
 
   function renderFrame(): void {
     if (disposed) return;
@@ -297,6 +313,16 @@ export function registerWorkingIndicator(
       }
       editorFactory = ctx.ui.getEditorComponent();
       startAnimation();
+    },
+    getBorderStatus() {
+      if (!inBorder || disposed || !indicator) return undefined;
+      if (indicator.kind === "working")
+        return runStartTime > 0 && promptStartedAt === 0
+          ? shimmerBorderStatus
+          : undefined;
+      return indicator.kind === "compaction" && compactionReason !== undefined
+        ? shimmerBorderStatus
+        : indicator;
     },
     noteInput() {
       // New user input starts a new task: drop task-bound state.

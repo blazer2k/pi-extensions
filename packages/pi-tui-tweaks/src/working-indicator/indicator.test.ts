@@ -23,7 +23,10 @@ import {
 import { assembleRunDuration, registerWorkingIndicator } from "./indicator";
 import { getConfig } from "../config/store";
 import { setTestConfig } from "../testing/helpers";
-import type { EditorStatusIndicator } from "../editor/frame";
+import {
+  buildCompactTopLine,
+  type EditorStatusIndicator,
+} from "../editor/frame";
 import { stripAnsi } from "../tools/rendering/text";
 
 let previousKeybindings: ReturnType<typeof getKeybindings>;
@@ -821,6 +824,136 @@ describe("shimmer compaction status", () => {
       second.dispose();
     }
     expect(harness.hasWidget()).toBe(false);
+  });
+});
+
+describe("working indicator in the editor border", () => {
+  let previous: ReturnType<typeof getConfig>;
+  beforeEach(() => {
+    previous = getConfig();
+    setTestConfig({
+      workingIndicator: {
+        position: "border",
+        showDuration: true,
+        showInterruptHint: true,
+      },
+    });
+  });
+  afterEach(() => setTestConfig(previous));
+
+  function setup() {
+    const harness = mkIndicatorHarness();
+    const clock = installFakeClock();
+    const handle = registerWorkingIndicator(harness.pi, harness.ctx);
+    return {
+      ...harness,
+      clock,
+      handle,
+      top: (width: number) =>
+        buildCompactTopLine(
+          width,
+          "~/dev/project",
+          (text) => text,
+          0,
+          handle.getBorderStatus(),
+        ),
+      dispose() {
+        handle.dispose();
+        clock.restore();
+      },
+    };
+  }
+
+  it("shortens the folder, then drops the key hint, then the time", () => {
+    const { handle, handlers, clock, top, renderStatus, dispose } = setup();
+    try {
+      handle.setStatusIndicator(suppliedStatus("working"));
+      expect(top(70)).not.toContain("Working");
+      handlers.agent_start![0]!();
+      clock.advance(12_000);
+
+      const hinted = "── Working (12s · escape to interrupt) ";
+      expect(stripAnsi(top(70))).toBe(
+        `${hinted}${"─".repeat(14)} ~/dev/project ──`,
+      );
+      expect(stripAnsi(top(50))).toBe(`${hinted}─ ~/d... ──`);
+      expect(stripAnsi(top(44))).toBe(`${hinted}─────`);
+      expect(stripAnsi(top(40))).toBe(
+        `── Working (12s) ${"─".repeat(6)} ~/dev/project ──`,
+      );
+      expect(stripAnsi(top(22))).toBe("── Working (12s) ─────");
+      expect(stripAnsi(top(18))).toBe("── Working ───────");
+      for (let width = 0; width <= 80; width++) {
+        expect(visibleWidth(top(width))).toBeLessThanOrEqual(width);
+        if (width >= 15) expect(top(width)).toContain("── Working ");
+      }
+      expect(renderStatus()).toEqual([]);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("keeps the overflow notice after dropping the key hint and time", () => {
+    const { handle, handlers, top, dispose } = setup();
+    try {
+      handle.setStatusIndicator(suppliedStatus("compaction"));
+      handlers.session_before_compact![0]!({ reason: "overflow" });
+      expect(top(100)).toContain(
+        "── Context overflow detected, Auto-compacting (0s · escape to cancel) ",
+      );
+      expect(top(52)).toContain(
+        "── Context overflow detected, Auto-compacting ",
+      );
+      expect(top(30)).toStartWith("── Auto-compacting ");
+    } finally {
+      dispose();
+    }
+  });
+
+  it("leaves a plain border during prompts and after the run", () => {
+    const { handle, handlers, top, dispose } = setup();
+    try {
+      handle.setStatusIndicator(suppliedStatus("working"));
+      const plain = top(60);
+      handlers.agent_start![0]!();
+      expect(top(60)).toContain("Working");
+      handlers.ui_prompt_start![0]!();
+      expect(top(60)).toBe(plain);
+      handlers.ui_prompt_end![0]!();
+      expect(top(60)).toContain("Working");
+      handlers.agent_settled![0]!();
+      expect(top(60)).toBe(plain);
+      handle.setStatusIndicator(undefined);
+      expect(handle.getBorderStatus()).toBeUndefined();
+    } finally {
+      dispose();
+    }
+  });
+
+  it("hands Pi's other statuses to the border unchanged", () => {
+    const { handle, dispose } = setup();
+    try {
+      for (const kind of ["retry", "branchSummary", "compaction"] as const) {
+        const indicator = suppliedStatus(kind);
+        handle.setStatusIndicator(indicator);
+        expect(handle.getBorderStatus()).toBe(indicator);
+      }
+    } finally {
+      dispose();
+    }
+    expect(handle.getBorderStatus()).toBeUndefined();
+  });
+
+  it("draws nothing in the border when positioned above the editor", () => {
+    setTestConfig({ workingIndicator: { position: "above" } });
+    const { handle, handlers, dispose } = setup();
+    try {
+      handle.setStatusIndicator(suppliedStatus("working"));
+      handlers.agent_start![0]!();
+      expect(handle.getBorderStatus()).toBeUndefined();
+    } finally {
+      dispose();
+    }
   });
 });
 

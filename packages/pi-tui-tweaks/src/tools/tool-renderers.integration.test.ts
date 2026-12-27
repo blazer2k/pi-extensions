@@ -527,15 +527,19 @@ describe("public renderer integration", () => {
     const nativeFooterLines = nativeFooter.render(120);
     let disposeIndicator: ReturnType<typeof spyOn> | undefined;
     try {
-      for (const [editorStyle, workingIndicatorStyle] of [
-        ["rounded", "shimmer"],
-        ["rounded", "native"],
-        ["compact", "native"],
-        ["native", "shimmer"],
-        ["rounded", "shimmer"],
-        ["native", "native"],
-        ["compact", "shimmer"],
-        ["compact", "native"],
+      for (const [editorStyle, workingIndicatorStyle, position] of [
+        ["rounded", "shimmer", "above"],
+        ["rounded", "native", "border"],
+        ["compact", "native", "border"],
+        ["native", "shimmer", "above"],
+        ["rounded", "shimmer", "border"],
+        ["rounded", "native", "above"],
+        ["rounded", "shimmer", "above"],
+        ["native", "native", "border"],
+        ["compact", "shimmer", "above"],
+        ["compact", "shimmer", "border"],
+        ["compact", "native", "above"],
+        ["compact", "native", "border"],
       ] as const) {
         const beforeEditor = host.editor;
         const beforeConfig = getConfig();
@@ -555,6 +559,7 @@ describe("public renderer integration", () => {
             workingIndicator: {
               ...beforeConfig.workingIndicator,
               style: workingIndicatorStyle,
+              position,
               showDuration: workingIndicatorStyle === "native",
               showInterruptHint: workingIndicatorStyle === "native",
             },
@@ -566,8 +571,12 @@ describe("public renderer integration", () => {
         expect(errors).toEqual([]);
         expect(getConfig().editor.style).toBe(editorStyle);
         expect(getConfig().workingIndicator.style).toBe(workingIndicatorStyle);
-        const embedded =
+        expect(getConfig().workingIndicator.position).toBe(position);
+        const embedded = editorStyle === "native" || position === "border";
+        const nativeStatus =
           editorStyle === "native" || workingIndicatorStyle === "native";
+        const statusAbove = (width: number): string =>
+          host.widgetContainerAbove.render(width).map(stripAnsi).join("\n");
         expect(host.editor.getText()).toBe("draft 界 input");
         expect(host.editor.getPaddingX()).toBe(2);
         expect(host.editor.getAutocompleteMaxVisible()).toBe(7);
@@ -607,10 +616,16 @@ describe("public renderer integration", () => {
         const count = workingOptions.length;
         await session.extensionRunner.emit({ type: "agent_start" });
         expect(errors).toEqual([]);
-        if (embedded) {
+        expect(host.statusContainer.children).toHaveLength(0);
+        if (nativeStatus) {
           expect(workingOptions).toHaveLength(count);
           expect(host.workingIndicatorOptions).toBeUndefined();
-          expect(host.statusContainer.children).toHaveLength(0);
+        } else {
+          expect(stripAnsi(host.workingIndicatorOptions.frames[0])).toBe(
+            "Working",
+          );
+        }
+        if (embedded && nativeStatus) {
           const indicator = host.activeStatusIndicator;
           if (editorStyle !== "native") host.updateEditorBorderColor();
           const top = host.editor.render(80)[0]!;
@@ -618,18 +633,19 @@ describe("public renderer integration", () => {
           if (editorStyle !== "native")
             expect(top).toContain("\x1b[38;5;246mNative Working\x1b[39m");
           expect(host.activeStatusIndicator).toBe(indicator);
+        } else if (embedded) {
+          expect(stripAnsi(host.editor.render(80)[0]!)).toMatch(
+            /^(?:╭─|──) Working ─/u,
+          );
         } else {
-          expect(host.statusContainer.children).toHaveLength(0);
-          expect(
-            host.widgetContainerAbove.render(80).map(stripAnsi).join("\n"),
-          ).toContain("Working");
+          expect(statusAbove(80)).toContain(
+            nativeStatus ? "Native Working" : "Working",
+          );
           expect(stripAnsi(host.editor.render(80)[0]!)).not.toContain(
             "Working",
           );
-          expect(stripAnsi(host.workingIndicatorOptions.frames[0])).toBe(
-            "Working",
-          );
         }
+        if (embedded) expect(statusAbove(80)).not.toContain("Working");
         await session.extensionRunner.emit({
           type: "agent_settled",
           aborted: false,
@@ -672,9 +688,11 @@ describe("public renderer integration", () => {
             expect(indicator.kind).toBe(kind);
             const nativeBefore = indicator.render(120);
             expect(host.statusContainer.children).toHaveLength(0);
-            if (!embedded && kind === "compaction") {
+            if (!nativeStatus && kind === "compaction") {
               expect(
-                host.widgetContainerAbove.render(120).map(stripAnsi).join("\n"),
+                embedded
+                  ? stripAnsi(host.editor.render(120)[0]!)
+                  : statusAbove(120),
               ).toContain("Compacting context...");
               await session.extensionRunner.emit({
                 type: "session_before_compact",
@@ -692,15 +710,24 @@ describe("public renderer integration", () => {
               ? host.editor.render(120)[0]!
               : host.widgetContainerAbove.render(120).join("\n");
             expect(stripAnsi(top)).toContain(label);
-            if (!embedded) {
+            if (!nativeStatus && kind === "compaction")
+              expect(stripAnsi(top)).not.toContain("Compacting context...");
+            if (embedded) expect(statusAbove(120)).not.toContain(label);
+            else {
               expect(stripAnsi(host.editor.render(120)[0]!)).not.toContain(
                 label,
               );
-              if (kind === "compaction")
-                expect(stripAnsi(top)).not.toContain("Compacting context...");
-              else expect(top).toContain(nativeBefore.slice(1).join("\n"));
+              if (nativeStatus || kind !== "compaction")
+                expect(stripAnsi(top)).toContain(
+                  nativeBefore.slice(1).map(stripAnsi).join("\n"),
+                );
             }
-            if (kind === "compaction" && editorStyle !== "native" && embedded)
+            if (
+              kind === "compaction" &&
+              editorStyle !== "native" &&
+              nativeStatus &&
+              embedded
+            )
               expect(top).toContain(`\x1b[38;5;246m${label}`);
             expect(host.activeStatusIndicator).toBe(indicator);
             const input = host.editor.getText();

@@ -86,6 +86,7 @@ describe("config validation", () => {
         }).workingIndicator,
       ).toEqual({
         ...getDefaultConfig().workingIndicator,
+        position: "border",
         style: "native",
         shimmerColor:
           shimmerColor === "success" || shimmerColor === "text"
@@ -191,6 +192,7 @@ describe("config validation", () => {
     ).toEqual({
       header: { style: "compact", align: "center" },
       workingIndicator: {
+        position: "border",
         style: "native",
         shimmerColor: "accent",
         showInterruptHint: false,
@@ -411,6 +413,19 @@ describe("config validation", () => {
         });
       }
     }
+  });
+
+  it("keeps configs from before the position option looking the same", () => {
+    const position = (workingIndicator: unknown) =>
+      validateConfig({ workingIndicator }).workingIndicator.position;
+
+    expect(position({ style: "native" })).toBe("border");
+    expect(position({ style: "shimmer" })).toBe("above");
+    expect(position({})).toBe("above");
+    expect(position(undefined)).toBe("above");
+    expect(position({ style: "native", position: "above" })).toBe("above");
+    expect(position({ style: "shimmer", position: "border" })).toBe("border");
+    expect(position({ style: "shimmer", position: "top" })).toBe("above");
   });
 
   it("accepts native and shimmer Working styles and rejects other values", () => {

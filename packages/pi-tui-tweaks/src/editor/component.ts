@@ -18,6 +18,8 @@ import {
   buildCompactBottomLine,
   frameEditorLines,
   type BorderFn,
+  type BorderStatus,
+  type EditorStatusHost,
   type EditorStatusIndicator,
 } from "./frame";
 import { buildEditorFrameData } from "./status";
@@ -39,14 +41,12 @@ export class EnhancedEditor extends CustomEditor {
     private readonly getProviderCount: () => number,
     private readonly getCurrentUsage: () => SessionUsage,
     private readonly style: Exclude<Config["editor"]["style"], "native">,
-    private readonly onStatusIndicator?: (
-      indicator: EditorStatusIndicator | undefined,
-    ) => void,
+    private readonly statusHost?: EditorStatusHost,
   ) {
     super(tui, theme, kb, {
       paddingX: style === "rounded" ? 0 : 1,
       embedWorkingStatus:
-        onStatusIndicator !== undefined ||
+        statusHost !== undefined ||
         getConfig().workingIndicator.style === "native",
     });
   }
@@ -57,10 +57,14 @@ export class EnhancedEditor extends CustomEditor {
     // Keep Pi's intermediate border plain; we place the status ourselves.
     super.setWorkingStatusIndicator(undefined);
     this.nativeStatusIndicator =
-      this.embedWorkingStatus && !this.onStatusIndicator
-        ? indicator
-        : undefined;
-    this.onStatusIndicator?.(indicator);
+      this.embedWorkingStatus && !this.statusHost ? indicator : undefined;
+    this.statusHost?.setStatusIndicator(indicator);
+  }
+
+  private getBorderStatus(): BorderStatus | undefined {
+    return this.statusHost
+      ? this.statusHost.getBorderStatus?.()
+      : this.nativeStatusIndicator;
   }
 
   private buildFrameData(config: Config) {
@@ -119,7 +123,7 @@ export class EnhancedEditor extends CustomEditor {
       this.buildFrameData(config).cwd,
       this.borderColor,
       hiddenLineCount,
-      this.nativeStatusIndicator,
+      this.getBorderStatus(),
     );
   }
 
@@ -162,7 +166,7 @@ export class EnhancedEditor extends CustomEditor {
       this.borderColor("─") !== renderedBorder;
     this.borderColor = border;
     this.renderedBorder = renderedBorder;
-    if (borderChanged) this.nativeStatusIndicator?.invalidate();
+    if (borderChanged) this.getBorderStatus()?.invalidate();
     if (this.style === "compact") {
       const lines = super.render(Math.max(1, width));
       this.compactAutocompleteStart = undefined;
@@ -184,7 +188,7 @@ export class EnhancedEditor extends CustomEditor {
       this.buildFrameData(config),
       this.ctx.ui.theme,
       this.borderColor,
-      this.nativeStatusIndicator,
+      this.getBorderStatus(),
     );
   }
 }

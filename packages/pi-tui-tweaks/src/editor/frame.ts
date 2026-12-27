@@ -13,6 +13,19 @@ export type EditorStatusIndicator = NonNullable<
   Parameters<CustomEditor["setWorkingStatusIndicator"]>[0]
 >;
 
+/** What the top border needs from a status: Pi's indicators, or our own. */
+export type BorderStatus = Pick<
+  EditorStatusIndicator,
+  "renderInBorder" | "renderSpinnerInBorder" | "invalidate"
+>;
+
+/** Receives Pi's status indicators in place of the editor. */
+export interface EditorStatusHost {
+  setStatusIndicator(indicator: EditorStatusIndicator | undefined): void;
+  /** The status to draw in the top border, if any. */
+  getBorderStatus?(): BorderStatus | undefined;
+}
+
 export type FooterTheme = {
   fg(color: string, text: string): string;
 };
@@ -51,23 +64,24 @@ function buildTopLine(
   cwd: string,
   border: BorderFn,
   rounded: boolean,
-  indicator?: EditorStatusIndicator,
+  indicator?: BorderStatus,
 ): string {
   if (indicator) {
     if (width < 8) return indicator.renderSpinnerInBorder(Math.max(0, width));
     const available = width - 6;
     let status = indicator.renderInBorder(available);
     if (visibleWidth(status) + 2 > available)
-      status = indicator.renderSpinnerInBorder(available);
+      status = indicator.renderSpinnerInBorder(available - 1);
     if (status) {
-      const cwdDisplay = truncateToWidth(
-        cwd,
-        Math.max(0, available - visibleWidth(status) - 3),
-        "...",
-      );
+      const cwdBudget = available - visibleWidth(status) - 3;
+      // Hide a directory that would shrink to nothing but an ellipsis.
+      const cwdDisplay =
+        cwdBudget > 3 || visibleWidth(cwd) <= cwdBudget
+          ? truncateToWidth(cwd, cwdBudget, "...")
+          : "";
       const left = border(rounded ? "╭─ " : "── ") + status + border(" ");
       const right = border(
-        ` ${cwdDisplay ? cwdDisplay + " " : ""}${rounded ? "─╮" : "──"}`,
+        `${cwdDisplay ? ` ${cwdDisplay} ` : ""}${rounded ? "─╮" : "──"}`,
       );
       const gap = Math.max(0, width - visibleWidth(left) - visibleWidth(right));
       return left + border("─".repeat(gap)) + right;
@@ -239,7 +253,7 @@ export function buildCompactTopLine(
   cwd: string,
   border: BorderFn,
   hiddenLineCount: number,
-  indicator?: EditorStatusIndicator,
+  indicator?: BorderStatus,
 ): string {
   let status = "";
   if (indicator && hiddenLineCount > 0) {
@@ -319,7 +333,7 @@ export function frameEditorLines(
   data: EditorFrameData,
   theme: FooterTheme,
   border: BorderFn,
-  indicator?: EditorStatusIndicator,
+  indicator?: BorderStatus,
 ): string[] {
   if (nativeLines.length < 2) return [...nativeLines];
 
