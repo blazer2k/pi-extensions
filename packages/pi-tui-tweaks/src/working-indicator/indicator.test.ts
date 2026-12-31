@@ -21,6 +21,7 @@ import {
   type Color as ThemeColor,
 } from "@earendil-works/pi-tui";
 import { assembleRunDuration, registerWorkingIndicator } from "./indicator";
+import { animateLabel } from "./label-animations";
 import { getConfig } from "../config/store";
 import { setTestConfig } from "../testing/helpers";
 import {
@@ -309,46 +310,137 @@ describe("working indicator rendering", () => {
     }
   });
 
-  it("starts every task with the same animation, whatever the time", () => {
-    setTestConfig({
-      workingIndicator: {
-        style: "cycle",
-        showDuration: false,
-        showInterruptHint: false,
-      },
-    });
-    const colors = {
-      dim: rgbColor(0, 0, 0),
-      muted: rgbColor(10, 20, 30),
-      accent: rgbColor(100, 150, 200),
-    };
-    const clock = installFakeClock(1_000_000);
-    const { pi, ctx, handlers, getLastFrames } = mkIndicatorHarness(colors);
-    const handle = registerWorkingIndicator(pi, ctx);
-    const frameAfter = (milliseconds: number) => {
-      clock.advance(milliseconds);
-      handlers.agent_start![0]!();
-      return getLastFrames()![0]!;
-    };
-    try {
-      const runs = [0, 17_300, 41_900].map((idle) => {
-        const first = frameAfter(idle);
-        const second = frameAfter(1_000);
-        const decoding = frameAfter(11_700);
-        handlers.agent_settled![0]!();
-        return [first, second, decoding];
-      });
-      expect(runs[1]).toEqual(runs[0]!);
-      expect(runs[2]).toEqual(runs[0]!);
+  describe("cycle", () => {
+    const order = ["shimmer", "decode", "pulse", "ink", "rainbow"] as const;
 
-      const [first, second, decoding] = runs[0]!.map(stripAnsi);
-      expect(first).toBe("Working");
-      expect(second).toBe("Working");
-      expect(decoding).not.toBe("Working");
-    } finally {
-      handle.dispose();
-      clock.restore();
+    function setup() {
+      setTestConfig({
+        workingIndicator: {
+          style: "cycle",
+          showDuration: false,
+          showInterruptHint: false,
+        },
+      });
+      const colors = {
+        dim: rgbColor(0, 0, 0),
+        muted: rgbColor(10, 20, 30),
+        accent: rgbColor(100, 150, 200),
+      };
+      const clock = installFakeClock(1_000_000);
+      const harness = mkIndicatorHarness(colors);
+      const handle = registerWorkingIndicator(harness.pi, harness.ctx);
+      return {
+        ...harness,
+        clock,
+        handle,
+        /** The frame after this much more time in the current run. */
+        after(milliseconds: number) {
+          clock.advance(milliseconds);
+          harness.handlers.agent_start![0]!();
+          return harness.getLastFrames()![0]!;
+        },
+        expected: (position: number, elapsed: number, label = "Working") =>
+          animateLabel(
+            label,
+            harness.ctx.ui.theme,
+            order[position % order.length]!,
+            "accent",
+            elapsed,
+          ),
+        dispose() {
+          handle.dispose();
+          clock.restore();
+        },
+      };
     }
+
+    it("starts each run with the next animation, from its beginning", () => {
+      const { handlers, clock, after, expected, dispose } = setup();
+      try {
+        for (let run = 0; run < 7; run++) {
+          clock.advance(17_300);
+          expect(after(0)).toBe(expected(run, 0));
+          expect(after(1_000)).toBe(expected(run, 1_000));
+          handlers.agent_settled![0]!();
+        }
+      } finally {
+        dispose();
+      }
+    });
+
+    it("moves on every twenty seconds and continues from there", () => {
+      const { handlers, after, expected, dispose } = setup();
+      try {
+        after(0);
+        expect(after(19_900)).toBe(expected(0, 19_900));
+        expect(after(5_100)).toBe(expected(1, 5_000));
+        expect(after(20_000)).toBe(expected(2, 5_000));
+        handlers.agent_settled![0]!();
+        expect(after(3_000)).toBe(expected(3, 0));
+
+        // New input can start a run before the previous one settles.
+        after(1_000);
+        handlers.input![0]!();
+        expect(after(0)).toBe(expected(4, 0));
+      } finally {
+        dispose();
+      }
+    });
+
+    it("does not count time spent waiting for a prompt", () => {
+      const { handlers, clock, after, expected, dispose } = setup();
+      try {
+        after(0);
+        clock.advance(5_000);
+        handlers.ui_prompt_start![0]!();
+        clock.advance(60_000);
+        handlers.ui_prompt_end![0]!();
+        expect(after(1_000)).toBe(expected(0, 6_000));
+        handlers.ui_prompt_start![0]!();
+        clock.advance(60_000);
+        handlers.agent_settled![0]!();
+        expect(after(0)).toBe(expected(1, 0));
+      } finally {
+        dispose();
+      }
+    });
+
+    it("keeps the animation when a run compacts", () => {
+      const {
+        handlers,
+        handle,
+        clock,
+        after,
+        expected,
+        renderStatus,
+        dispose,
+      } = setup();
+      const compact = (reason: string) => {
+        handle.setStatusIndicator(suppliedStatus("compaction"));
+        handlers.session_before_compact![0]!({ reason });
+      };
+      try {
+        after(0);
+        clock.advance(25_000);
+        compact("threshold");
+        clock.advance(1_000);
+        expect(renderStatus()[0]!.trim()).toBe(
+          expected(1, 6_000, "Auto-compacting"),
+        );
+        handle.setStatusIndicator(suppliedStatus("working"));
+        expect(after(1_000)).toBe(expected(1, 7_000));
+        handlers.agent_settled![0]!();
+        handle.setStatusIndicator(undefined);
+
+        // Between runs it previews the next run's animation.
+        compact("manual");
+        expect(renderStatus()[0]!.trim()).toBe(expected(2, 0, "Compacting"));
+        handle.setStatusIndicator(undefined);
+        expect(after(4_000)).toBe(expected(2, 0));
+      } finally {
+        dispose();
+      }
+    });
   });
 });
 

@@ -7,7 +7,11 @@ import {
 import { Text, truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import { getConfig } from "../config/store";
 import type { BorderStatus, EditorStatusIndicator } from "../editor/frame";
-import { animateLabel, getHighlight } from "./label-animations";
+import {
+  animateLabel,
+  countCycledAnimations,
+  getHighlight,
+} from "./label-animations";
 
 export const WIDGET_KEY = "pi-tui-tweaks:working-status";
 type CompactionReason = SessionBeforeCompactEvent["reason"];
@@ -96,6 +100,8 @@ export function registerWorkingIndicator(
   const inBorder = position === "border";
   const style = configuredStyle === "native" ? "shimmer" : configuredStyle;
   let runStartTime = 0;
+  // Where the current run, or else the next one, starts in the cycle.
+  let firstInCycle = 0;
   let animTimer: ReturnType<typeof setInterval> | null = null;
   let indicator: EditorStatusIndicator | undefined;
   let editorFactory: ReturnType<ExtensionContext["ui"]["getEditorComponent"]>;
@@ -172,6 +178,8 @@ export function registerWorkingIndicator(
         : "Auto-compacting"
       : "Working";
     const startedAt = compacting ? compactionStartedAt : runStartTime;
+    // Compaction during a run carries on with the animation already playing.
+    const animatedSince = runStartTime || compactionStartedAt;
     const animated =
       promptStartedAt > 0
         ? ctx.ui.theme.fg("dim", label)
@@ -180,7 +188,8 @@ export function registerWorkingIndicator(
             ctx.ui.theme,
             style,
             getHighlight(cfg.color, () => pi.getThinkingLevel()),
-            startedAt > 0 ? Date.now() - startedAt : 0,
+            animatedSince > 0 ? Date.now() - animatedSince : 0,
+            firstInCycle,
           );
     const duration: string[] = [];
     const hint: string[] = [];
@@ -253,13 +262,23 @@ export function registerWorkingIndicator(
     if (!animTimer) animTimer = setInterval(renderFrame, ANIM_INTERVAL_MS);
   }
 
+  /** Ends the current run, so that the next one starts a new animation. */
+  function endRun(): void {
+    if (runStartTime > 0)
+      firstInCycle += countCycledAnimations(
+        (promptStartedAt || Date.now()) - runStartTime,
+      );
+    runStartTime = 0;
+  }
+
   let newTaskPending = false;
   let lastStopReason: string | undefined;
 
   const session: WorkingIndicatorSession = {
     start() {
       // Automatic continuations share the task clock until settlement or new input.
-      if (newTaskPending || runStartTime === 0) runStartTime = Date.now();
+      if (newTaskPending) endRun();
+      if (runStartTime === 0) runStartTime = Date.now();
       newTaskPending = false;
       startAnimation();
     },
@@ -325,7 +344,7 @@ export function registerWorkingIndicator(
       // agent_settled fires only when no retry, compaction, or queued
       // continuation will run, so this is the true end of the task.
       const startedAt = runStartTime;
-      runStartTime = 0;
+      endRun();
       stopIndicator();
 
       if (

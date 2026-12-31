@@ -79,7 +79,7 @@ These settings apply only to compact and rounded editors. With `editor.style: "n
 | `"rainbow"` | Every hue rolls through the letters; ignores `color`. |
 | `"cycle"`   | Plays the five label animations in turn.              |
 
-`"cycle"` plays the animations in this order, 12 seconds each, then starts over: shimmer, decode, pulse, ink, rainbow. Every task begins with shimmer.
+`"cycle"` plays the animations in this order, then starts over: shimmer, decode, pulse, ink, rainbow. Each new run starts the next animation, and longer runs move on every 20 seconds. It begins with shimmer again in a new session and after `/reload`.
 
 Every style except `"native"` animates the label itself: `Working`, `Compacting`, or `Auto-compacting`. The color, interrupt hint, and duration settings apply only to these styles. Without truecolor, the label is static, dim text. With `color: "thinking"`, the off and minimal levels use the accent color because their own grays would hide the animation.
 

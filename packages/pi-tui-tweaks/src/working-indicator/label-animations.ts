@@ -27,8 +27,11 @@ type Letter = {
 type Painted = { char: string; color: Color };
 
 // Every loop divides this evenly, so cycling never cuts an animation short.
-const CYCLE_SECONDS = 12;
+const CYCLE_SECONDS = 20;
 const CYCLE_FADE_SECONDS = 0.6;
+const PULSE_LOOP = CYCLE_SECONDS / 8;
+const INK_LOOP = CYCLE_SECONDS / 7;
+const RAINBOW_LOOP = CYCLE_SECONDS / 7;
 const SCRAMBLE = "abcdefghkmnopqrstuvxyz#%&$";
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -52,16 +55,19 @@ const animations: Record<Animation, (letter: Letter) => Painted> = {
   /** Every hue rolls through the letters, as bright as the accent color. */
   rainbow({ char, index, time, colors }) {
     const { l } = colorToOkhsl(colors.accent);
-    return { char, color: okhslColor(index * 22 - (time % 3) * 120, 0.65, l) };
+    return {
+      char,
+      color: okhslColor(index * 22 - (time / RAINBOW_LOOP) * 360, 0.65, l),
+    };
   },
   /** The whole label breathes. */
   pulse({ char, time, colors, highlight }) {
-    const amount = 0.5 - 0.5 * Math.cos((time * 2 * Math.PI) / 2.4);
+    const amount = 0.5 - 0.5 * Math.cos((time * 2 * Math.PI) / PULSE_LOOP);
     return { char, color: mix(colors.dim, colors[highlight], amount) };
   },
   /** Color fills the label from the left, then drains the same way. */
   ink({ char, index, length, time, colors, highlight }) {
-    const phase = (time % 3) / 1.5;
+    const phase = ((time % INK_LOOP) / INK_LOOP) * 2;
     const front = (phase % 1) * (length + 4) - 2;
     const filled = clamp((front - index) / 2 + 0.5);
     return {
@@ -75,7 +81,7 @@ const animations: Record<Animation, (letter: Letter) => Painted> = {
   },
   /** Scrambled letters settle into the label, which then rests. */
   decode({ char, index, length, time, colors, highlight }) {
-    const step = Math.floor((time % (length > 10 ? 6 : 4)) * 10);
+    const step = Math.floor((time % (length > 10 ? 5 : 4)) * 10);
     const settled = step - (index * 2 + 4);
     if (settled < 0) {
       const noise = Math.sin(step * 127.1 + index * 311.7) * 43758.5453;
@@ -97,17 +103,29 @@ const CYCLE: readonly Animation[] = [
   "rainbow",
 ];
 
-/** Plays each animation in turn, blending the colors as they change over. */
-function cycle(letter: Letter): Painted {
+const animationAt = (position: number) =>
+  animations[CYCLE[position % CYCLE.length]!];
+
+/** How many animations a run of this length has shown while cycling. */
+export function countCycledAnimations(elapsedMs: number): number {
+  return Math.floor(Math.max(0, elapsedMs) / 1000 / CYCLE_SECONDS) + 1;
+}
+
+/**
+ * Plays each animation in turn from its beginning, starting at `first` and
+ * blending the colors as they change over.
+ */
+function cycle(letter: Letter, first: number): Painted {
   const slot = Math.floor(letter.time / CYCLE_SECONDS);
-  const current = animations[CYCLE[slot % CYCLE.length]!](letter);
   const elapsed = letter.time % CYCLE_SECONDS;
+  const current = animationAt(first + slot)({ ...letter, time: elapsed });
   if (slot === 0 || elapsed >= CYCLE_FADE_SECONDS) return current;
 
   // Hold the previous animation's last frame; its loop would start over here.
-  const previous = animations[CYCLE[(slot + CYCLE.length - 1) % CYCLE.length]!](
-    { ...letter, time: slot * CYCLE_SECONDS - 0.001 },
-  );
+  const previous = animationAt(first + slot - 1)({
+    ...letter,
+    time: CYCLE_SECONDS - 0.001,
+  });
   return {
     char: current.char,
     color: mix(previous.color, current.color, elapsed / CYCLE_FADE_SECONDS),
@@ -146,12 +164,17 @@ export function animateLabel(
   style: LabelStyle,
   highlight: Highlight,
   elapsedMs: number,
+  /** Position in the cycle to start from; other styles ignore it. */
+  firstInCycle = 0,
 ): string {
   if (theme.getColorMode() !== "truecolor") return theme.fg("dim", label);
 
   const { colors } = theme;
   const time = Math.max(0, elapsedMs) / 1000;
-  const paint = style === "cycle" ? cycle : animations[style];
+  const paint =
+    style === "cycle"
+      ? (letter: Letter) => cycle(letter, firstInCycle)
+      : animations[style];
   const letters = [...label];
   return letters
     .map((letter, index) => {

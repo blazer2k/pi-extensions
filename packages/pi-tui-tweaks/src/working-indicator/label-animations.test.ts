@@ -4,6 +4,7 @@ import { colorToOkhsl, rgbColor } from "@earendil-works/pi-tui";
 import { stripAnsi } from "../tools/rendering/text";
 import {
   animateLabel,
+  countCycledAnimations,
   getHighlight,
   type LabelStyle,
 } from "./label-animations";
@@ -27,8 +28,9 @@ function at(
   style: LabelStyle,
   label = "Working",
   color: "accent" | "text" | "thinkingHigh" = "accent",
+  firstInCycle = 0,
 ): string {
-  return animateLabel(label, theme, style, color, time * 1000);
+  return animateLabel(label, theme, style, color, time * 1000, firstInCycle);
 }
 
 function reds(frame: string): number[] {
@@ -64,7 +66,7 @@ describe("animateLabel", () => {
     for (const label of ["Working", "Compacting", "Auto-compacting"])
       for (const style of [...animations, "cycle"] as const) {
         const frames = new Set<string>();
-        for (let step = 0; step < 700; step++) {
+        for (let step = 0; step < 1_050; step++) {
           const frame = at(step / 10, style, label);
           const text = stripAnsi(frame);
           expect(text).toHaveLength(label.length);
@@ -91,14 +93,14 @@ describe("animateLabel", () => {
 
   it("pulses all letters together between dim and the highlight", () => {
     expect(reds(at(0, "pulse"))).toEqual(Array(7).fill(0));
-    expect(reds(at(1.2, "pulse"))).toEqual(Array(7).fill(250));
+    expect(reds(at(1.25, "pulse"))).toEqual(Array(7).fill(250));
   });
 
   it("fills and drains ink from the left", () => {
-    const filling = reds(at(0.75, "ink"));
+    const filling = reds(at(20 / 28, "ink"));
     expect(filling[0]).toBe(250);
     expect(filling.at(-1)).toBe(0);
-    const draining = reds(at(2.25, "ink"));
+    const draining = reds(at((20 / 28) * 3, "ink"));
     expect(draining[0]).toBe(0);
     expect(draining.at(-1)).toBe(250);
   });
@@ -130,21 +132,46 @@ describe("animateLabel", () => {
     for (const [label, loop] of [
       ["Working", 4],
       ["Compacting", 4],
-      ["Auto-compacting", 6],
+      ["Auto-compacting", 5],
     ] as const) {
-      expect(stripAnsi(at(loop - 1.5, "decode", label))).toBe(label);
+      expect(stripAnsi(at(loop - 0.7, "decode", label))).toBe(label);
       expect(reds(at(loop - 0.1, "decode", label)).at(-1)).toBe(50);
     }
   });
 
-  it("cycles through every animation, twelve seconds each", () => {
+  it("cycles through every animation, twenty seconds each", () => {
     animations.forEach((style, slot) => {
-      for (const offset of [0.6, 5, 11.9])
-        for (const round of [0, 60]) {
-          const time = round + slot * 12 + offset;
-          expect(at(time, "cycle")).toBe(at(time, style));
-        }
+      for (const offset of [0.75, 5, 19.5])
+        for (const round of [0, 100])
+          expect(at(round + slot * 20 + offset, "cycle")).toBe(
+            at(offset, style),
+          );
     });
+  });
+
+  it("starts from the beginning of any animation in the cycle", () => {
+    for (let first = 0; first < 12; first++)
+      for (const time of [0, 0.5, 19.5])
+        expect(at(time, "cycle", "Working", "accent", first)).toBe(
+          at(time, animations[first % 5]!),
+        );
+  });
+
+  it("finishes whole loops within each animation's turn", () => {
+    for (const style of ["shimmer", "pulse", "ink", "rainbow"] as const) {
+      const end = reds(at(19.9999, style));
+      reds(at(0, style)).forEach((red, index) =>
+        expect(Math.abs(red - end[index]!)).toBeLessThanOrEqual(1),
+      );
+    }
+    for (const label of ["Working", "Compacting", "Auto-compacting"])
+      expect(at(20, "decode", label)).toBe(at(0, "decode", label));
+  });
+
+  it("counts the animations a run has shown", () => {
+    expect([0, 19_999, 20_000, 65_000].map(countCycledAnimations)).toEqual([
+      1, 1, 2, 4,
+    ]);
   });
 
   it("starts cycling with plain shimmer, without fading in", () => {
@@ -154,8 +181,8 @@ describe("animateLabel", () => {
 
   it("blends colors instead of jumping between cycled animations", () => {
     for (let slot = 1; slot <= 5; slot++) {
-      const before = reds(at(slot * 12 - 0.001, "cycle"));
-      const after = reds(at(slot * 12, "cycle"));
+      const before = reds(at(slot * 20 - 0.001, "cycle"));
+      const after = reds(at(slot * 20, "cycle"));
       after.forEach((red, index) =>
         expect(Math.abs(red - before[index]!)).toBeLessThanOrEqual(2),
       );
