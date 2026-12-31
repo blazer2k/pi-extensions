@@ -196,6 +196,7 @@ describe("config validation", () => {
         showInterruptHint: false,
         showDuration: true,
       },
+      thinking: { showLabel: true },
       tools: {
         ...getDefaultConfig().tools,
         indicator: { style: "circle", color: "text" },
@@ -439,6 +440,16 @@ describe("config validation", () => {
     expect(upgrade({ shimmerColor: "text" })).not.toHaveProperty(
       "shimmerColor",
     );
+  });
+
+  it("shows the hidden thinking label unless it is set to false", () => {
+    const show = (showLabel: unknown) =>
+      validateConfig({ thinking: { showLabel } }).thinking.showLabel;
+
+    expect(getDefaultConfig().thinking.showLabel).toBe(true);
+    expect(show(false)).toBe(false);
+    for (const value of [true, undefined, null, 0, "false", {}])
+      expect(show(value)).toBe(true);
   });
 
   it("accepts every Working style and rejects other values", () => {

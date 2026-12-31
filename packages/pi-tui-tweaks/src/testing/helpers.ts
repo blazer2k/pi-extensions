@@ -18,6 +18,7 @@ import type { CustomToolRenderingReporter } from "../tools/custom-tools/types";
 type ConfigUpdates = {
   header?: Partial<Config["header"]>;
   workingIndicator?: Partial<Config["workingIndicator"]>;
+  thinking?: Partial<Config["thinking"]>;
   tools?: Partial<Omit<Config["tools"], "indicator">> & {
     indicator?: Partial<Config["tools"]["indicator"]>;
   };
@@ -32,6 +33,7 @@ function updatedConfig(updates: ConfigUpdates): Config {
       ...config.workingIndicator,
       ...updates.workingIndicator,
     },
+    thinking: { ...config.thinking, ...updates.thinking },
     tools: {
       ...config.tools,
       ...updates.tools,

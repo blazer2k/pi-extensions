@@ -56,6 +56,10 @@ const ConfigSchema = Type.Object(
       },
       { additionalProperties: false },
     ),
+    thinking: Type.Object(
+      { showLabel: flag(true) },
+      { additionalProperties: false },
+    ),
     tools: Type.Object(
       {
         enabled: flag(true),

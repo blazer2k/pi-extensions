@@ -464,6 +464,38 @@ describe("extension lifecycle", () => {
     }
   });
 
+  it("clears the hidden thinking label only when turned off", async () => {
+    const originalPath = process.env.PI_TUI_TWEAKS_CONFIG_PATH;
+    const directory = mkdtempSync(join(tmpdir(), "pi-tui-tweaks-label-"));
+    process.env.PI_TUI_TWEAKS_CONFIG_PATH = join(directory, "config.json");
+    const pi = mkPi();
+    const labels: Array<string | undefined> = [];
+    const ctx = mkCtx({ mode: "tui" });
+    ctx.ui.setHiddenThinkingLabel = (label) => labels.push(label);
+    const run = async (thinking?: object) => {
+      labels.length = 0;
+      writeFileSync(
+        process.env.PI_TUI_TWEAKS_CONFIG_PATH!,
+        JSON.stringify({ thinking }),
+      );
+      await pi._handlers.session_start![0]!({}, ctx);
+      await pi._handlers.session_shutdown![0]!({});
+      return [...labels];
+    };
+    try {
+      ext(pi);
+      expect(await run()).toEqual([]);
+      expect(await run({ showLabel: true })).toEqual([]);
+      expect(await run({ showLabel: false })).toEqual(["", undefined]);
+    } finally {
+      if (originalPath === undefined)
+        delete process.env.PI_TUI_TWEAKS_CONFIG_PATH;
+      else process.env.PI_TUI_TWEAKS_CONFIG_PATH = originalPath;
+      rmSync(directory, { recursive: true, force: true });
+      loadConfig();
+    }
+  });
+
   it("session_shutdown clears tool timers on later sessions", () => {
     const originalSetInterval = globalThis.setInterval;
     const originalClearInterval = globalThis.clearInterval;

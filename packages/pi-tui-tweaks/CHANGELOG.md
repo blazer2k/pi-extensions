@@ -4,6 +4,14 @@ The initial `0.1.0` release was published as `@blazer2k/pi-ui-enhancements`.
 
 ## [Unreleased]
 
+**Added**
+
+- `thinking.showLabel` controls the label shown in place of hidden thinking blocks. It is on by default; with `false`, hidden blocks leave nothing in the transcript.
+
+**Changed**
+
+- Hidden thinking blocks show Pi's own `Thinking...` label instead of `(think)`.
+
 ## [0.3.0] - 2026-12-27
 
 **Added**

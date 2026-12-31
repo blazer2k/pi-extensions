@@ -74,12 +74,15 @@ export default function (pi: ExtensionAPI) {
         if (working) uiHandles.push(working);
         uiHandles.push(registerEditor(pi, ctx, working));
       }
-      ctx.ui.setHiddenThinkingLabel("(think)");
-      uiHandles.push({
-        dispose() {
-          ctx.ui.setHiddenThinkingLabel();
-        },
-      });
+      if (!getConfig().thinking.showLabel) {
+        // Pi renders nothing for a hidden block with an empty label.
+        ctx.ui.setHiddenThinkingLabel("");
+        uiHandles.push({
+          dispose() {
+            ctx.ui.setHiddenThinkingLabel();
+          },
+        });
+      }
     }
   });
 

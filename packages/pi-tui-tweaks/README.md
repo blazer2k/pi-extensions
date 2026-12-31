@@ -91,6 +91,14 @@ Pi handles compaction and cancellation. Reloading during compaction may keep its
 
 ![Rounded editor with the shimmer Working label and compact tool output](https://raw.githubusercontent.com/blazer2k/pi-extensions/main/packages/pi-tui-tweaks/media/rounded-editor.png)
 
+## Thinking
+
+| Setting              | Type    | Default | Description                                                       |
+| -------------------- | ------- | ------- | ----------------------------------------------------------------- |
+| `thinking.showLabel` | boolean | `true`  | Show Pi's `Thinking...` label in place of hidden thinking blocks. |
+
+With `false`, hidden thinking blocks leave nothing in the transcript. This setting applies to every editor style.
+
 ## Tools
 
 | Setting                        | Type                                 | Default     | Description                                                                                                        |
