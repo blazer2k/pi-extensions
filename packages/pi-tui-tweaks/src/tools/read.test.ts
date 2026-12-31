@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import {
   createReadTool,
@@ -9,7 +9,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stripAnsi } from "./rendering/text";
 import { patchReadTool } from "./read";
-import { mkTheme, mkToolCtx, setupTool } from "../testing/helpers";
+import { getConfig } from "../config/store";
+import {
+  mkTheme,
+  mkToolCtx,
+  setTestConfig,
+  setupTool,
+} from "../testing/helpers";
 import { PI_0_84_3_OUTPUT } from "./test-fixtures/pi-0.84.3";
 
 function setupReadTool() {
@@ -424,5 +430,109 @@ describe("read renderResult", () => {
 
     const output = component.render(120).join("\n");
     expect(output).toContain("no content");
+  });
+});
+
+describe("read output", () => {
+  const originalTools = { ...getConfig().tools };
+  afterEach(() => setTestConfig({ tools: originalTools }));
+
+  const file = (count: number) =>
+    Array.from({ length: count }, (_, index) => `line ${index + 1}`).join("\n");
+
+  function render(
+    text: string,
+    {
+      expanded = true,
+      path = "notes.txt",
+      details = undefined as unknown,
+    } = {},
+  ): string[] {
+    return setupReadTool().renderResult!(
+      { content: [{ type: "text", text }], details },
+      { expanded, isPartial: false },
+      mkTheme(),
+      mkToolCtx({ expanded, args: { path }, keyText: () => "ctrl+o" }),
+    )
+      .render(80)
+      .map((line) => stripAnsi(line).trim())
+      .filter(Boolean);
+  }
+
+  it("shows content only when expanded and hints at it when collapsed", () => {
+    expect(render("one\n\ntwo\n", { expanded: false })).toEqual([
+      "╰─ 3 lines · ctrl+o to expand",
+    ]);
+    expect(render("one\n\ntwo\n")).toEqual([
+      "│  one",
+      "│",
+      "│  two",
+      "╰─ 3 lines · ctrl+o to collapse",
+    ]);
+  });
+
+  it("shows the first lines up to expandedOutputLimit", () => {
+    expect(render(file(20))).toHaveLength(21);
+    const limited = render(file(94));
+    expect(limited).toHaveLength(22);
+    expect(limited.slice(-3)).toEqual([
+      "│  line 20",
+      "┊  +74 lines",
+      "╰─ 94 lines · ctrl+o to collapse",
+    ]);
+    expect(render(file(21)).at(-2)).toBe("┊  +1 line");
+
+    setTestConfig({ tools: { expandedOutputLimit: -1 } });
+    expect(render(file(94))).toHaveLength(95);
+  });
+
+  it("leaves out Pi's continuation notice", () => {
+    const rows = render(`one\ntwo\n\n${PI_0_84_3_OUTPUT.read.moreLines}`);
+    expect(rows).toEqual([
+      "│  one",
+      "│  two",
+      "╰─ 2 lines · ctrl+o to collapse",
+    ]);
+  });
+
+  it("keeps only the line count when turned off", () => {
+    setTestConfig({ tools: { showReadOutput: false } });
+    for (const expanded of [false, true])
+      expect(render(file(94), { expanded })).toEqual(["╰─ 94 lines"]);
+  });
+
+  it("offers nothing to expand for empty files", () => {
+    for (const expanded of [false, true])
+      expect(render("", { expanded })).toEqual(["╰─ no content"]);
+  });
+
+  it("shows the whole file Pi's read tool returns", async () => {
+    const directory = mkdtempSync(join(tmpdir(), "pi-tui-tweaks-read-"));
+    try {
+      writeFileSync(join(directory, "notes.txt"), file(8) + "\n");
+      const read = createReadTool(directory);
+      const draw = async (args: { offset?: number; limit?: number }) => {
+        const result = await read.execute("read", {
+          path: "notes.txt",
+          ...args,
+        });
+        const [content] = result.content;
+        return render(content?.type === "text" ? content.text : "", {
+          details: result.details,
+        });
+      };
+      expect((await draw({})).slice(0, 8)).toEqual(
+        file(8)
+          .split("\n")
+          .map((line) => `│  ${line}`),
+      );
+      expect(await draw({ offset: 3, limit: 2 })).toEqual([
+        "│  line 3",
+        "│  line 4",
+        "╰─ 2 lines · ctrl+o to collapse",
+      ]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 });

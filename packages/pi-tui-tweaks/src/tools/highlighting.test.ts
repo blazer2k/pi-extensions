@@ -4,6 +4,7 @@ import { Text } from "@earendil-works/pi-tui";
 import { theme } from "../../../../node_modules/@earendil-works/pi-coding-agent/dist/modes/interactive/theme/theme.js";
 import { mkToolCtx as makeToolContext } from "../testing/helpers";
 import { patchBashTool } from "./bash";
+import { patchReadTool } from "./read";
 import { patchWriteTool } from "./write";
 import type { BashRenderState } from "./bash/types";
 import { createCodemodeRenderers } from "./codemode";
@@ -267,5 +268,62 @@ describe("Write highlighting cache", () => {
       drawWrite(renderer, context);
     }
     expect(highlight).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe("Read highlighting cache", () => {
+  const source = Array.from(
+    { length: 30 },
+    (_, index) => `const line${index} = ${index};`,
+  ).join("\n");
+
+  function drawRead(
+    context: ReturnType<typeof mkToolCtx>,
+    text = source,
+    details?: unknown,
+  ) {
+    const component = patchReadTool().renderResult!(
+      { content: [{ type: "text", text }], details },
+      { expanded: context.expanded, isPartial: false },
+      theme,
+      context,
+    );
+    context.lastComponent = component;
+    return component.render(200).join("\n");
+  }
+  const readContext = (path: string, expanded = true) => ({
+    ...mkToolCtx({ state: {}, expanded, isPartial: false }),
+    args: { path },
+  });
+
+  it("highlights only the lines it shows, once until invalidation", () => {
+    const context = readContext("example.ts");
+    const output = drawRead(context);
+    drawRead(context);
+    expect(highlight).toHaveBeenCalledTimes(1);
+    const [shown, lang] = highlight.mock.calls[0]!;
+    expect(shown.split("\n")).toHaveLength(20);
+    expect(output).toContain(pi.highlightCode(shown, lang)[19]!);
+
+    highlight.mockClear();
+    context.lastComponent!.invalidate();
+    drawRead(context);
+    expect(highlight).toHaveBeenCalledTimes(1);
+
+    pi.initTheme("light", false);
+    expect(drawRead(context)).not.toBe(output);
+  });
+
+  it("does not highlight collapsed, unknown or replaced content", () => {
+    drawRead(readContext("example.ts", false));
+    drawRead(readContext("example.unknown"));
+    drawRead(
+      readContext("example.ts"),
+      "[Line 1 is 60KB, exceeds 50KB limit.]",
+      {
+        truncation: { truncated: true, firstLineExceedsLimit: true },
+      },
+    );
+    expect(highlight).not.toHaveBeenCalled();
   });
 });

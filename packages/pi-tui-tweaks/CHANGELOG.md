@@ -7,6 +7,7 @@ The initial `0.1.0` release was published as `@blazer2k/pi-ui-enhancements`.
 **Added**
 
 - `thinking.showLabel` controls the label shown in place of hidden thinking blocks. It is on by default; with `false`, hidden blocks leave nothing in the transcript.
+- Expanded Read results show the file's content with syntax highlighting, up to `tools.expandedOutputLimit` lines. Set `tools.showReadOutput` to `false` to show only the line count.
 
 **Changed**
 

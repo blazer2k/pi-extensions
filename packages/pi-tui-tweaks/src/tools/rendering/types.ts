@@ -37,6 +37,7 @@ export type FormatResultFn = (
   theme: Theme,
   width: number,
   keyText: KeybindingHints["keyText"],
+  args: unknown,
 ) => string;
 
 export type BlinkIndicator = {

@@ -101,6 +101,7 @@ const ConfigSchema = Type.Object(
           [Type.Literal("preview"), Type.Literal("summary")],
           { default: "preview" },
         ),
+        showReadOutput: flag(true),
         showExpansionHint: flag(true),
       },
       { additionalProperties: false },

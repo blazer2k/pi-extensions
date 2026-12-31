@@ -116,7 +116,12 @@ describe("built-in tool output", () => {
         },
         true,
       ),
-    ).toEqual([" ● Read src/index.ts", " ╰─ 2 lines"]);
+    ).toEqual([
+      " ● Read src/index.ts",
+      " │  line one",
+      " │  line two",
+      " ╰─ 2 lines · ctrl+o to collapse",
+    ]);
   });
 
   it("pins expanded Write output", () => {

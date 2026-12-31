@@ -442,6 +442,16 @@ describe("config validation", () => {
     );
   });
 
+  it("shows read output unless it is set to false", () => {
+    const show = (showReadOutput: unknown) =>
+      validateConfig({ tools: { showReadOutput } }).tools.showReadOutput;
+
+    expect(getDefaultConfig().tools.showReadOutput).toBe(true);
+    expect(show(false)).toBe(false);
+    for (const value of [true, undefined, null, 0, "false", {}])
+      expect(show(value)).toBe(true);
+  });
+
   it("shows the hidden thinking label unless it is set to false", () => {
     const show = (showLabel: unknown) =>
       validateConfig({ thinking: { showLabel } }).thinking.showLabel;

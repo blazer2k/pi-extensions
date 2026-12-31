@@ -101,24 +101,25 @@ With `false`, hidden thinking blocks leave nothing in the transcript. This setti
 
 ## Tools
 
-| Setting                        | Type                                 | Default     | Description                                                                                                        |
-| ------------------------------ | ------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------ |
-| `tools.enabled`                | boolean                              | `true`      | Enable tool display changes. Does not enable or disable tool execution.                                            |
-| `tools.enhanceCustomTools`     | boolean                              | `true`      | Apply compact display to eligible extension tools, including Codemode.                                             |
-| `tools.capitalizeNames`        | boolean                              | `true`      | Capitalize the first visible character of tool headers.                                                            |
-| `tools.capitalizeMetadata`     | boolean                              | `true`      | Use sentence case for generated labels such as `Took` and `Truncated`.                                             |
-| `tools.treeCorner`             | `"square" \| "rounded"`              | `"rounded"` | Choose square (`└─`) or rounded (`╰─`) closing connectors.                                                         |
-| `tools.indicator.style`        | `"dot" \| "circle" \| "diamond"`     | `"circle"`  | Choose the status indicator shape.                                                                                 |
-| `tools.indicator.color`        | `"text" \| "toolTitle" \| "success"` | `"success"` | Choose the status indicator's theme color.                                                                         |
-| `tools.expandedOutputLimit`    | integer                              | `20`        | Limit expanded ls/find/grep items and generic custom-tool text lines. Any positive integer, or `-1` for unlimited. |
-| `tools.collapsedOutputDisplay` | `"preview" \| "summary"`             | `"preview"` | Show up to three preview lines or an output line count for collapsed Bash and Codemode.                            |
-| `tools.showExpansionHint`      | boolean                              | `true`      | Show expand/collapse keybinding hints.                                                                             |
+| Setting                        | Type                                 | Default     | Description                                                                                                                     |
+| ------------------------------ | ------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `tools.enabled`                | boolean                              | `true`      | Enable tool display changes. Does not enable or disable tool execution.                                                         |
+| `tools.enhanceCustomTools`     | boolean                              | `true`      | Apply compact display to eligible extension tools, including Codemode.                                                          |
+| `tools.capitalizeNames`        | boolean                              | `true`      | Capitalize the first visible character of tool headers.                                                                         |
+| `tools.capitalizeMetadata`     | boolean                              | `true`      | Use sentence case for generated labels such as `Took` and `Truncated`.                                                          |
+| `tools.treeCorner`             | `"square" \| "rounded"`              | `"rounded"` | Choose square (`└─`) or rounded (`╰─`) closing connectors.                                                                      |
+| `tools.indicator.style`        | `"dot" \| "circle" \| "diamond"`     | `"circle"`  | Choose the status indicator shape.                                                                                              |
+| `tools.indicator.color`        | `"text" \| "toolTitle" \| "success"` | `"success"` | Choose the status indicator's theme color.                                                                                      |
+| `tools.expandedOutputLimit`    | integer                              | `20`        | Limit expanded ls/find/grep items, Read lines, and generic custom-tool text lines. Any positive integer, or `-1` for unlimited. |
+| `tools.collapsedOutputDisplay` | `"preview" \| "summary"`             | `"preview"` | Show up to three preview lines or an output line count for collapsed Bash and Codemode.                                         |
+| `tools.showReadOutput`         | boolean                              | `true`      | Show file content when a Read result is expanded.                                                                               |
+| `tools.showExpansionHint`      | boolean                              | `true`      | Show expand/collapse keybinding hints.                                                                                          |
 
 Setting `tools.enabled` to `false` leaves tool display to Pi and other extensions.
 
 When `tools.showExpansionHint` is enabled, expand/collapse hints follow Pi's configured keybindings.
 
-`tools.expandedOutputLimit` counts logical items or lines, not wrapped screen rows. Lists show the beginning and end, with odd limits giving the extra item to the beginning. A limit of `1` shows one beginning item. Generic text shows its first lines. The setting does not cap Bash, Read, Write, Edit, Codemode, or expanded errors.
+`tools.expandedOutputLimit` counts logical items or lines, not wrapped screen rows. Lists show the beginning and end, with odd limits giving the extra item to the beginning. A limit of `1` shows one beginning item. Read and generic text show their first lines. The setting does not cap Bash, Write, Edit, Codemode, or expanded errors.
 
 ## Editor
 

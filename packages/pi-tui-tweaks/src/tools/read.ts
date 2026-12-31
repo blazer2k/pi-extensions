@@ -3,7 +3,7 @@ import {
   type ReadToolInput,
 } from "@earendil-works/pi-coding-agent";
 import { renderReadCall } from "./read/call";
-import { formatReadResult } from "./read/result";
+import { clearReadHighlight, formatReadResult } from "./read/result";
 import { buildRenderResult } from "./rendering/results";
 
 export function patchReadTool(): ToolRenderers {
@@ -12,6 +12,10 @@ export function patchReadTool(): ToolRenderers {
     renderCall(args, theme, toolContext) {
       return renderReadCall(args as ReadToolInput, theme, toolContext);
     },
-    renderResult: buildRenderResult(formatReadResult),
+    renderResult: buildRenderResult(
+      formatReadResult,
+      undefined,
+      clearReadHighlight,
+    ),
   };
 }

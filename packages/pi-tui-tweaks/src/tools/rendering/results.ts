@@ -248,6 +248,7 @@ export function formatListResult(
 export function buildRenderResult(
   formatResult: FormatResultFn,
   isTruncated?: (details: unknown) => boolean,
+  onInvalidate?: (state: BaseRenderState) => void,
 ): NonNullable<Parameters<ExtensionAPI["registerTool"]>[0]["renderResult"]> {
   return (result, options, theme, toolContext) => {
     const state = toolContext.state as BaseRenderState;
@@ -257,6 +258,7 @@ export function buildRenderResult(
       toolContext.lastComponent,
       toolContext.outputPad,
     );
+    if (onInvalidate) text.onInvalidate = () => onInvalidate(state);
     const details = result.details as
       | { truncation?: { truncated?: boolean } }
       | undefined;
@@ -277,6 +279,7 @@ export function buildRenderResult(
         theme,
         width,
         toolContext.keyText,
+        toolContext.args,
       ),
     );
     return text;
