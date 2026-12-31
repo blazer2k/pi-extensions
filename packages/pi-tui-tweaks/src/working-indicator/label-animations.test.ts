@@ -115,7 +115,7 @@ describe("animateLabel", () => {
   it("rolls every hue through the label at the accent's brightness", () => {
     const { l: brightness } = colorToOkhsl(theme.colors.accent);
     const hues = new Set<number>();
-    for (let step = 0; step < 30; step++) {
+    for (let step = 0; step < 50; step++) {
       const frame = at(step / 10, "rainbow");
       expect(at(step / 10, "rainbow", "Working", "text")).toBe(frame);
       for (const { h, l } of letterColors(frame)) {
@@ -124,6 +124,17 @@ describe("animateLabel", () => {
       }
     }
     expect(hues.size).toBe(12);
+  });
+
+  it("shows only a narrow part of the rainbow at once", () => {
+    for (const label of ["Working", "Auto-compacting"])
+      for (let step = 0; step < 50; step++) {
+        const hues = letterColors(at(step / 10, "rainbow", label));
+        for (let index = 1; index < hues.length; index++) {
+          const turn = Math.abs(hues[index]!.h - hues[index - 1]!.h);
+          expect(Math.min(turn, 360 - turn)).toBeLessThan(12);
+        }
+      }
   });
 
   it("decodes from the left and rests on the finished label", () => {

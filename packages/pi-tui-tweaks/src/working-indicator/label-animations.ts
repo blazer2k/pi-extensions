@@ -31,7 +31,9 @@ const CYCLE_SECONDS = 20;
 const CYCLE_FADE_SECONDS = 0.6;
 const PULSE_LOOP = CYCLE_SECONDS / 8;
 const INK_LOOP = CYCLE_SECONDS / 7;
-const RAINBOW_LOOP = CYCLE_SECONDS / 7;
+const RAINBOW_LOOP = CYCLE_SECONDS / 4;
+/** Degrees of hue between letters; small, so a label shows few colors at once. */
+const RAINBOW_HUE_STEP = 8;
 const SCRAMBLE = "abcdefghkmnopqrstuvxyz#%&$";
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
@@ -57,7 +59,11 @@ const animations: Record<Animation, (letter: Letter) => Painted> = {
     const { l } = colorToOkhsl(colors.accent);
     return {
       char,
-      color: okhslColor(index * 22 - (time / RAINBOW_LOOP) * 360, 0.65, l),
+      color: okhslColor(
+        index * RAINBOW_HUE_STEP - (time / RAINBOW_LOOP) * 360,
+        0.65,
+        l,
+      ),
     };
   },
   /** The whole label breathes. */

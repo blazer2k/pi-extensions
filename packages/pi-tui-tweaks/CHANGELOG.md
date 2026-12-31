@@ -11,6 +11,7 @@ The initial `0.1.0` release was published as `@blazer2k/pi-ui-enhancements`.
 **Changed**
 
 - With `workingIndicator.style: "cycle"`, each new run starts the next animation instead of always starting with shimmer. Animations change every 20 seconds instead of 12.
+- The `"rainbow"` style moves more slowly and spreads its colors wider, so a label shows only a few neighboring hues at a time.
 - Hidden thinking blocks show Pi's own `Thinking...` label instead of `(think)`.
 
 ## [0.3.0] - 2026-12-27
