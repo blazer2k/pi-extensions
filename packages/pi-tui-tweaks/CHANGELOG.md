@@ -15,6 +15,10 @@ The initial `0.1.0` release was published as `@blazer2k/pi-ui-enhancements`.
 - The `"rainbow"` style moves more slowly and spreads its colors wider, so a label shows only a few neighboring hues at a time.
 - Hidden thinking blocks show Pi's own `Thinking...` label instead of `(think)`.
 
+**Fixed**
+
+- Read uses the short `Read resource` header for `AGENTS.override.md`, as it does for `AGENTS.md` and `CLAUDE.md`.
+
 ## [0.3.0] - 2026-12-27
 
 **Added**

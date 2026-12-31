@@ -26,6 +26,7 @@ import type { BaseRenderState } from "../rendering/types";
 import { formatToolLabel } from "../rendering/labels";
 
 const COMPACT_RESOURCE_FILE_NAMES = new Set([
+  "AGENTS.override.md",
   "AGENTS.md",
   "AGENTS.MD",
   "CLAUDE.md",

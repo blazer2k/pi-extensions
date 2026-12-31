@@ -174,6 +174,21 @@ describe("read renderCall", () => {
     expect(expandedResult.render(120).join("\n")).toContain("to collapse");
   });
 
+  it("uses the compact resource format for project instruction files", () => {
+    const { renderCall } = setupReadTool();
+    for (const name of ["AGENTS.override.md", "AGENTS.md", "CLAUDE.md"]) {
+      const path = `${process.cwd()}/nested/${name}`;
+      const draw = (expanded: boolean) =>
+        stripAnsi(
+          renderCall!({ path }, mkTheme(), mkToolCtx({ expanded }))
+            .render(200)
+            .join("\n"),
+        );
+      expect(draw(false)).toContain(`Read resource nested/${name}`);
+      expect(draw(true)).not.toContain("resource");
+    }
+  });
+
   it("uses compact skill format for SKILL.md and expands to its full path", () => {
     const def = setupReadTool();
     const renderCall = def.renderCall!;
